@@ -12,6 +12,7 @@ import {
   RisikoMinimalIcon,
   SurveiBudayaMinimalIcon,
   SupervisiMutuMinimalIcon,
+  RapatKoordinasiMinimalIcon,
   PengaturanMinimalIcon,
   HospitalMinimalIcon,
   UserMinimalIcon,
@@ -30,6 +31,7 @@ const MENU_ITEMS = [
   { name: "Manajemen Risiko", path: "/risiko", icon: RisikoMinimalIcon },
   { name: "Survei Budaya", path: "/survei", icon: SurveiBudayaMinimalIcon },
   { name: "Supervisi Mutu", path: "/supervisi", icon: SupervisiMutuMinimalIcon },
+  { name: "Rapat & Koordinasi", path: "/rapat", icon: RapatKoordinasiMinimalIcon },
   { name: "Pengaturan", path: "/pengaturan", icon: PengaturanMinimalIcon },
 ] as const;
 

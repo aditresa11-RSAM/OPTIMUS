@@ -176,3 +176,17 @@ export function CaretRightMinimalIcon({ size = 18, className = "", ...props }: M
     </svg>
   );
 }
+
+/** 15. Rapat & Koordinasi — Minimalist rounded calendar/meeting board with open right contour & clock/discussion mark */
+export function RapatKoordinasiMinimalIcon({ size = 20, className = "", ...props }: MinimalIconProps) {
+  return (
+    <svg {...baseSvgProps(size, className)} {...props}>
+      <path d="M19.5 13.4V17.2C19.5 18.75 18.25 20 16.7 20H6.8C5.25 20 4 18.75 4 17.2V7.8C4 6.25 5.25 5 6.8 5H16.7C18.25 5 19.5 6.25 19.5 7.8V9.6" />
+      <line x1="8" y1="3.3" x2="8" y2="6.3" />
+      <line x1="15.5" y1="3.3" x2="15.5" y2="6.3" />
+      <line x1="4.2" y1="9.2" x2="19.3" y2="9.2" />
+      <line x1="8.2" y1="13.2" x2="15.3" y2="13.2" />
+      <line x1="8.2" y1="16.4" x2="12.6" y2="16.4" />
+    </svg>
+  );
+}
