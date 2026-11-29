@@ -42,6 +42,11 @@ export default function GlobalFastDatePicker() {
   const [yearSearch, setYearSearch] = useState<string>("");
   const yearGridRef = useRef<HTMLDivElement>(null);
 
+  const targetInputRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    targetInputRef.current = targetInput;
+  }, [targetInput]);
+
   useEffect(() => {
     const openForDateInput = (input: HTMLInputElement) => {
       if (input.disabled || input.readOnly) return;
@@ -78,7 +83,7 @@ export default function GlobalFastDatePicker() {
     };
 
     const handleKeyDownCapture = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && targetInput) {
+      if (e.key === "Escape" && targetInputRef.current) {
         setTargetInput(null);
         return;
       }
@@ -102,7 +107,7 @@ export default function GlobalFastDatePicker() {
       document.removeEventListener("click", handleClickCapture, true);
       document.removeEventListener("keydown", handleKeyDownCapture, true);
     };
-  }, [targetInput]);
+  }, []);
 
   useEffect(() => {
     if (mode === "year" && yearGridRef.current) {

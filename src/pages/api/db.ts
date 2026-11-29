@@ -6,19 +6,31 @@ import crypto from "crypto";
 const dbPath = path.join(process.cwd(), "data", "db.json");
 const backupsDir = path.join(process.cwd(), "data", "backups");
 
-// Helper to ensure database file exists
+let cachedDb: Record<string, any[]> | null = null;
+let cachedDbMtimeMs = -1;
+
+// Helper to ensure database file exists (in-memory mtime-cached for sub-millisecond reads)
 function getDb(): Record<string, any[]> {
   try {
     if (!fs.existsSync(dbPath)) {
       const dir = path.dirname(dbPath);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(dbPath, JSON.stringify({}, null, 2), "utf8");
+      cachedDb = {};
+      cachedDbMtimeMs = fs.statSync(dbPath).mtimeMs;
+      return cachedDb;
+    }
+    const stat = fs.statSync(dbPath);
+    if (cachedDb && stat.mtimeMs === cachedDbMtimeMs) {
+      return cachedDb;
     }
     const content = fs.readFileSync(dbPath, "utf8");
-    return JSON.parse(content || "{}");
+    cachedDb = JSON.parse(content || "{}");
+    cachedDbMtimeMs = stat.mtimeMs;
+    return cachedDb!;
   } catch (e) {
     console.error("Error reading db.json:", e);
-    return {};
+    return cachedDb || {};
   }
 }
 
@@ -26,30 +38,37 @@ function saveDb(data: Record<string, any[]>): void {
   try {
     const dir = path.dirname(dbPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    // Write atomically
-    const tempPath = `${dbPath}.tmp.${Date.now()}`;
+    // Collision-free atomic write
+    const tempPath = `${dbPath}.tmp.${Date.now()}.${crypto.randomBytes(4).toString("hex")}`;
     const jsonStr = JSON.stringify(data, null, 2);
     fs.writeFileSync(tempPath, jsonStr, "utf8");
     fs.renameSync(tempPath, dbPath);
 
+    cachedDb = data;
+    try {
+      cachedDbMtimeMs = fs.statSync(dbPath).mtimeMs;
+    } catch {
+      cachedDbMtimeMs = Date.now();
+    }
+
     // AUTO-BACKUP REALTIME: Automatically mirrors to data/backups/
     try {
       if (!fs.existsSync(backupsDir)) fs.mkdirSync(backupsDir, { recursive: true });
-      // 1. Realtime latest mirror backup file (perfect for syncing with Google Drive / OneDrive)
       const realtimeBackupPath = path.join(backupsDir, "optimus_realtime_backup.json");
       fs.writeFileSync(realtimeBackupPath, jsonStr, "utf8");
-      
-      // 2. Daily dated backup file for history preservation
+
       const dateStr = new Date().toISOString().split("T")[0];
       const dailyBackupPath = path.join(backupsDir, `optimus_daily_backup_${dateStr}.json`);
       fs.writeFileSync(dailyBackupPath, jsonStr, "utf8");
 
-      // 3. REALTIME GOOGLE DRIVE DIRECT SYNC (G:\My Drive)
-      const gdriveTarget = path.join("G:", "My Drive", "BACKUP_OPTIMUS_RSUD_ALMULK");
-      if (fs.existsSync(path.join("G:", "My Drive"))) {
-        if (!fs.existsSync(gdriveTarget)) fs.mkdirSync(gdriveTarget, { recursive: true });
-        fs.writeFileSync(path.join(gdriveTarget, "db_latest.json"), jsonStr, "utf8");
-        fs.writeFileSync(path.join(gdriveTarget, `db_${dateStr}.json`), jsonStr, "utf8");
+      // REALTIME GOOGLE DRIVE DIRECT SYNC (Windows G:\My Drive only)
+      if (process.platform === "win32") {
+        const gdriveTarget = path.join("G:", "My Drive", "BACKUP_OPTIMUS_RSUD_ALMULK");
+        if (fs.existsSync(path.join("G:", "My Drive"))) {
+          if (!fs.existsSync(gdriveTarget)) fs.mkdirSync(gdriveTarget, { recursive: true });
+          fs.writeFileSync(path.join(gdriveTarget, "db_latest.json"), jsonStr, "utf8");
+          fs.writeFileSync(path.join(gdriveTarget, `db_${dateStr}.json`), jsonStr, "utf8");
+        }
       }
     } catch (bErr) {
       console.warn("Auto-backup snapshot error:", bErr);

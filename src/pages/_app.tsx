@@ -175,11 +175,19 @@ function GlobalInitializer() {
         }
       } catch (err) {}
     };
+    let syncTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleSync = () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        void syncAllData();
+      }, 120);
+    };
+
     syncAllData();
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        syncAllData();
+        scheduleSync();
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -191,26 +199,27 @@ function GlobalInitializer() {
         "postgres_changes",
         { event: "*", schema: "public", table: "master_indikator" },
         () => {
-          syncAllData();
+          scheduleSync();
         },
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "indicator_inputs" },
         () => {
-          syncAllData();
+          scheduleSync();
         },
       )
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "units" },
         () => {
-          syncAllData();
+          scheduleSync();
         },
       )
       .subscribe();
 
     return () => {
+      if (syncTimer) clearTimeout(syncTimer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       supabase.removeChannel(psqlChannel);
     };

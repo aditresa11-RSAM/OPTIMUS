@@ -16,6 +16,11 @@ import {
   stepReportZoom,
   computeFitReportZoom,
 } from "./reportViewerZoom";
+import {
+  INITIAL_EAGER_REPORT_PAGES,
+  shouldRenderReportPage,
+  computeHydrationBatchIndices,
+} from "./reportPageWindow";
 
 export type ReportChapterFilter =
   | "ALL"
@@ -75,7 +80,7 @@ const F4Page: React.FC<{
   pageLabel?: string;
   isCover?: boolean;
   children: React.ReactNode;
-}> = ({ id, pageLabel, isCover = false, children }) => (
+}> = React.memo(({ id, pageLabel, isCover = false, children }) => (
   <section
     id={id}
     data-page-label={pageLabel || "COVER"}
@@ -106,7 +111,72 @@ const F4Page: React.FC<{
       </>
     )}
   </section>
-);
+));
+F4Page.displayName = "F4Page";
+
+const LazyF4Page: React.FC<{
+  id: string;
+  pageLabel?: string;
+  pageIndex: number;
+  isHydrated: boolean;
+  onHydrateAround: (index: number) => void;
+  children: React.ReactNode;
+}> = React.memo(({ id, pageLabel, pageIndex, isHydrated, onHydrateAround, children }) => {
+  const placeholderRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (isHydrated) return;
+    const node = placeholderRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      onHydrateAround(pageIndex);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onHydrateAround(pageIndex);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "1600px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isHydrated, onHydrateAround, pageIndex]);
+
+  if (isHydrated) {
+    return (
+      <F4Page id={id} pageLabel={pageLabel}>
+        {children}
+      </F4Page>
+    );
+  }
+
+  return (
+    <section
+      ref={placeholderRef}
+      id={id}
+      data-page-label={pageLabel || "PAGE"}
+      data-lazy-placeholder="true"
+      className="official-f4-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.10)] border border-slate-200/90 relative flex flex-col justify-between"
+    >
+      <div className="flex-1 flex flex-col gap-4 opacity-50 pt-2">
+        <div className="h-5 w-2/5 bg-slate-200 rounded mx-auto" />
+        <div className="h-3 w-full bg-slate-100 rounded" />
+        <div className="h-3 w-11/12 bg-slate-100 rounded" />
+        <div className="h-3 w-10/12 bg-slate-100 rounded" />
+        <div className="h-44 w-full bg-slate-100 rounded-lg mt-2" />
+      </div>
+      {pageLabel && (
+        <footer className="official-f4-footer mt-5 pt-2 border-t border-slate-300/80 flex items-center justify-between text-[10px] text-slate-600 select-none">
+          <span>Laporan Terintegrasi PMKP — UOBK RSUD Al-Mulk Kota Sukabumi</span>
+          <span className="font-bold text-slate-900 tabular-nums text-[11px]">{pageLabel}</span>
+        </footer>
+      )}
+    </section>
+  );
+});
+LazyF4Page.displayName = "LazyF4Page";
 
 const ChapterHeader: React.FC<{ bab: string; title?: string }> = ({ bab, title }) => (
   <div className="text-center mb-5 pb-2.5 border-b-2 border-slate-900">
@@ -184,6 +254,15 @@ export default function OfficialMutuReport({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(60);
   const manualZoomRef = useRef<boolean>(false);
+  const [hydratedIndices, setHydratedIndices] = useState<Set<number>>(() => new Set());
+  const [forceRenderAll, setForceRenderAll] = useState<boolean>(false);
+
+  // Immediately hydrate all pages when user prints so 100% of sheets are present in print output
+  useEffect(() => {
+    const handleBeforePrint = () => setForceRenderAll(true);
+    window.addEventListener("beforeprint", handleBeforePrint);
+    return () => window.removeEventListener("beforeprint", handleBeforePrint);
+  }, []);
 
   const getFitZoomForCurrentWidth = useCallback(
     (mode: ReportPageLayoutMode, fullscreenOverride?: boolean) => {
@@ -3289,6 +3368,29 @@ export default function OfficialMutuReport({
     [bodyPages, chapterFilter],
   );
 
+  const visibleBodyCount = visibleBodyPages.length;
+  const handleHydrateAround = useCallback(
+    (anchorIndex: number) => {
+      const batch = computeHydrationBatchIndices(anchorIndex, visibleBodyCount);
+      setHydratedIndices((prev) => {
+        let changed = false;
+        for (const idx of batch) {
+          if (!prev.has(idx)) {
+            changed = true;
+            break;
+          }
+        }
+        if (!changed) return prev;
+        const next = new Set(prev);
+        for (const idx of batch) {
+          next.add(idx);
+        }
+        return next;
+      });
+    },
+    [visibleBodyCount],
+  );
+
   return (
     <div
       ref={viewerRef}
@@ -3609,10 +3711,22 @@ export default function OfficialMutuReport({
         {/* =================================================================
             ALL BODY PAGES (INDIVIDUAL F4 SHEETS: 1, 2, 3, ..., N)
         ================================================================= */}
-        {visibleBodyPages.map(({ page, pageNum }) => (
-          <F4Page key={page.id} id={page.id} pageLabel={String(pageNum)}>
+        {visibleBodyPages.map(({ page, pageNum }, idx) => (
+          <LazyF4Page
+            key={page.id}
+            id={page.id}
+            pageLabel={String(pageNum)}
+            pageIndex={idx}
+            isHydrated={shouldRenderReportPage({
+              index: idx,
+              eagerCount: INITIAL_EAGER_REPORT_PAGES,
+              hydratedIndices,
+              forceRenderAll,
+            })}
+            onHydrateAround={handleHydrateAround}
+          >
             {page.content}
-          </F4Page>
+          </LazyF4Page>
         ))}
         </div>
       </div>
