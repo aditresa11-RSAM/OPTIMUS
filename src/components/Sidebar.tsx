@@ -79,13 +79,13 @@ const Sidebar = React.memo(function Sidebar() {
         id="main-sidebar"
         className={`hidden md:flex fixed inset-y-0 left-0 z-50 ${
           sidebarMinimized ? "w-20" : "w-64"
-        } bg-[#10a37f] text-white flex-col justify-between border-r border-[#0e8f6e]/60 shadow-[4px_0_24px_rgba(16,163,127,0.18)] transition-[width] duration-200 ease-out font-sans transform-gpu [contain:layout_style_paint]`}
+        } bg-[#1F7A63] text-white flex-col justify-between border-r border-[#165E4C]/70 shadow-[4px_0_24px_rgba(31,122,99,0.24)] transition-[width] duration-200 ease-out font-sans transform-gpu [contain:layout_style_paint]`}
       >
         {/* Header & Logo */}
         <div
           className={`relative h-[88px] flex items-center ${
             sidebarMinimized ? "justify-center px-2" : "px-4"
-          } border-b border-[#0e8f6e]/50 bg-white/5 w-full`}
+          } border-b border-[#165E4C]/60 bg-white/5 w-full`}
         >
           <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#f59e0b] via-[#ded92d] to-[#f59e0b] shadow-[0_2px_15px_rgba(222,217,45,0.8)] z-40" />
           <div
@@ -103,7 +103,7 @@ const Sidebar = React.memo(function Sidebar() {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <HospitalMinimalIcon className="text-[#10a37f] h-5 w-5" />
+                <HospitalMinimalIcon className="text-[#1F7A63] h-5 w-5" />
               )}
             </div>
             {!sidebarMinimized && (
@@ -163,7 +163,7 @@ const Sidebar = React.memo(function Sidebar() {
 
         {/* User Information Profile Footer */}
         <div
-          className={`p-4 border-t border-[#0e8f6e]/50 bg-black/10 flex flex-col gap-3 ${
+          className={`p-4 border-t border-[#165E4C]/60 bg-black/12 flex flex-col gap-3 ${
             sidebarMinimized ? "items-center" : ""
           }`}
         >
@@ -218,7 +218,7 @@ const Sidebar = React.memo(function Sidebar() {
       </aside>
 
       {/* Mobile Bottom Horizontal Slider Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#10a37f] border-t border-[#0e8f6e]/60 shadow-[0_-10px_20px_rgba(0,0,0,0.1)] pb-safe transform-gpu [contain:layout_style_paint]">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1F7A63] border-t border-[#165E4C]/70 shadow-[0_-10px_20px_rgba(0,0,0,0.14)] pb-safe transform-gpu [contain:layout_style_paint]">
         <div className="flex items-center overflow-x-auto px-2 py-2 gap-1.5 scrollbar-hide snap-x overscroll-x-contain">
           {MENU_ITEMS.map((item) => {
             const isActive = currentPath === item.path;

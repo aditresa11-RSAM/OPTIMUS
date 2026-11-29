@@ -17,6 +17,7 @@ import {
   Clock,
   MapPin,
   Presentation,
+  ClipboardList,
 } from "lucide-react";
 import { useStore } from "@/store/useStore";
 import { supabase } from "@/lib/supabase";
@@ -70,9 +71,9 @@ function createBlankRapatRecord(): RapatKoordinasiRecord {
     tanggalSurat: todayIso,
     kepadaYth: "Direktur, Para Kasie, Kepala Ruangan, dan Seluruh PIC Data Mutu",
     narasiUndangan:
-      "Sehubungan diperlukannya rapat koordinasi / pertemuan berkala Komite Mutu Rumah Sakit dalam rangka evaluasi capaian indikator mutu dan keselamatan pasien, maka dengan ini kami mengundang Bapak/Ibu dalam rapat koordinasi yang akan dilaksanakan pada :",
+      "Sehubungan diperlukannya rapat koordinasi berkala Komite Mutu Rumah Sakit dalam rangka evaluasi capaian indikator mutu dan keselamatan pasien, maka dengan ini kami mengundang Bapak/Ibu dalam rapat koordinasi yang akan dilaksanakan pada :",
     tanggalRapat: todayIso,
-    tempatRapat: "Ruang Pertemuan Lantai 2",
+    tempatRapat: "Ruang Rapat Lantai 2",
     waktuRapat: "Pukul 09:00 WIB s.d Selesai",
     pengundangJabatan: "Ketua Komite Mutu UOBK RSUD Al-Mulk",
     pengundangKota: "Kota Sukabumi",
@@ -91,7 +92,7 @@ function createBlankRapatRecord(): RapatKoordinasiRecord {
     pembahasanHalaman2:
       "Evaluasi Ketepatan Pelaporan PIC Data & Pelaporan IKP:\n- Monitoring kepatuhan penginputan data bulanan oleh PIC Data setiap ruangan.\n- Evaluasi pelaporan insiden keselamatan pasien (IKP) dan tindak lanjut manajemen risiko.",
     rekomendasi:
-      "Rekomendasi Tindak Lanjut Pertemuan:\n1. Melaksanakan siklus PDSA pada indikator mutu yang belum mencapai target.\n2. Meningkatkan supervisi berjenjang oleh Kasie dan Kepala Ruangan.\n3. Umpan balik (feedback) capaian mutu disampaikan ke seluruh unit pelayanan.",
+      "Rekomendasi Tindak Lanjut Rapat:\n1. Melaksanakan siklus PDSA pada indikator mutu yang belum mencapai target.\n2. Meningkatkan supervisi berjenjang oleh Kasie dan Kepala Ruangan.\n3. Umpan balik (feedback) capaian mutu disampaikan ke seluruh unit pelayanan.",
     pesertaHadir: [
       { id: "att-1", nama: DEFAULT_DIREKTUR_NAME, unit: "Direktur UOBK RSUD Al-Mulk" },
       { id: "att-2", nama: "Chrysman", unit: "Ketua Komite Mutu" },
@@ -120,7 +121,7 @@ export default function RapatKoordinasiPage() {
 
   const [records, setRecords] = useState<RapatKoordinasiRecord[]>(SEED_RAPAT_RECORDS);
   const [selectedId, setSelectedId] = useState<string>(SEED_RAPAT_RECORDS[0].id);
-  const [outputMode, setOutputMode] = useState<"f4" | "pptx">("f4");
+  const [activeSheet, setActiveSheet] = useState<"rekap" | "uman" | "pptx">("rekap");
   const [showFormModal, setShowFormModal] = useState<boolean>(false);
   const [editingDraft, setEditingDraft] = useState<RapatKoordinasiRecord | null>(null);
   const [saveToast, setSaveToast] = useState<string>("");
@@ -161,6 +162,14 @@ export default function RapatKoordinasiPage() {
           if (Array.isArray(parsed) && parsed.length > 0) {
             const normalized = parsed.map((rec: RapatKoordinasiRecord) => ({
               ...rec,
+              tempatRapat: rec.tempatRapat
+                ? rec.tempatRapat.replace(/Pertemuan/gi, "Rapat")
+                : "Ruang Rapat Lantai 2",
+              narasiUndangan: rec.narasiUndangan
+                ? rec.narasiUndangan
+                    .replace(/rapat koordinasi\s*\/\s*pertemuan berkala/gi, "rapat koordinasi berkala")
+                    .replace(/pertemuan/gi, "rapat")
+                : rec.narasiUndangan,
               direkturNama:
                 !rec.direkturNama || rec.direkturNama.toUpperCase().includes("MUNIFAH")
                   ? DEFAULT_DIREKTUR_NAME
@@ -443,7 +452,7 @@ export default function RapatKoordinasiPage() {
                 Rapat &amp; Koordinasi Mutu
               </h1>
               <p className="text-xs sm:text-[13px] md:text-sm font-bold text-slate-800 leading-snug pt-0.5">
-                Pengelolaan Pertemuan Berkala, Dokumentasi, dan Penyusunan Berkas Akreditasi Rumah Sakit
+                Pengelolaan Rapat Berkala, Dokumentasi, dan Penyusunan Berkas Akreditasi Rumah Sakit
               </p>
               <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed max-w-2xl">
                 Platform terintegrasi untuk pengelolaan administrasi rapat Tim Mutu, meliputi penyusunan surat undangan, daftar hadir, dokumentasi foto kegiatan, notulen rapat, serta rekomendasi dan tindak lanjut
@@ -472,227 +481,282 @@ export default function RapatKoordinasiPage() {
         </div>
       )}
 
-      {/* MEETING ARCHIVE TABLE & ACTION BAR (Hidden on Print) */}
-      <div className="no-print bg-white rounded-3xl border border-slate-200/80 drop-shadow-card p-5 md:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <h2 className="text-lg md:text-xl font-extrabold text-slate-900">
-              Daftar Rekapitulasi Rapat &amp; Pertemuan Komite Mutu
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              data-testid="add-new-rapat-btn"
-              onClick={handleOpenNewForm}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#10a37f] hover:bg-[#0e8f6e] text-white text-xs font-extrabold shadow-sm transition-all cursor-pointer"
-            >
-              <Plus size={16} />
-              Buat Berkas Rapat Baru
-            </button>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-slate-300 text-xs">
-            <thead>
-              <tr className="bg-slate-100 text-slate-900 font-extrabold uppercase">
-                <th className="border border-slate-300 py-3 px-3 text-center w-12">No</th>
-                <th className="border border-slate-300 py-3 px-3 text-center w-36">
-                  Kategori
-                </th>
-                <th className="border border-slate-300 py-3 px-3 text-left">
-                  Agenda / Judul Pertemuan
-                </th>
-                <th className="border border-slate-300 py-3 px-3 text-center w-44">
-                  Hari / Tanggal
-                </th>
-                <th className="border border-slate-300 py-3 px-3 text-center w-40">
-                  Pimpinan &amp; Notulen
-                </th>
-                <th className="border border-slate-300 py-3 px-3 text-center w-24">
-                  Peserta
-                </th>
-                <th className="border border-slate-300 py-3 px-3 text-center w-36">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {records.map((rec, idx) => {
-                const isSelected = rec.id === activeRecord.id;
-                return (
-                  <tr
-                    key={rec.id}
-                    onClick={() => setSelectedId(rec.id)}
-                    className={`cursor-pointer transition-colors ${
-                      isSelected
-                        ? "bg-emerald-50/80 font-semibold"
-                        : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <td className="border border-slate-300 py-3 px-3 text-center font-bold text-slate-700">
-                      {idx + 1}
-                    </td>
-                    <td className="border border-slate-300 py-3 px-3 text-center">
-                      <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-100/80 text-emerald-900 font-extrabold text-[11px] border border-emerald-200">
-                        {rec.kategoriRapat}
-                      </span>
-                    </td>
-                    <td className="border border-slate-300 py-3 px-3 text-left font-bold text-slate-900">
-                      {rec.judulRapat}
-                      <span className="block text-[11px] text-slate-500 font-normal mt-0.5">
-                        Tempat: {rec.tempatRapat} • {rec.waktuRapat}
-                      </span>
-                    </td>
-                    <td className="border border-slate-300 py-3 px-3 text-center font-semibold text-slate-700">
-                      {formatIndonesianDateWithDay(rec.tanggalRapat)}
-                    </td>
-                    <td className="border border-slate-300 py-3 px-3 text-center text-slate-700">
-                      <span className="font-bold block">{rec.pimpinanPertemuanNama}</span>
-                      <span className="text-[11px] text-slate-500">
-                        Notulen: {rec.notulisNama}
-                      </span>
-                    </td>
-                    <td className="border border-slate-300 py-3 px-3 text-center font-bold text-emerald-700">
-                      {rec.pesertaHadir.filter((p) => p.nama.trim()).length} Orang
-                    </td>
-                    <td
-                      className="border border-slate-300 py-3 px-3 text-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="inline-flex items-center justify-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedId(rec.id);
-                          }}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-[#10a37f] text-white"
-                              : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
-                          }`}
-                        >
-                          {isSelected ? "Aktif" : "Lihat F4"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditForm(rec)}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition-colors cursor-pointer"
-                          title="Edit Berkas Rapat"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedId(rec.id);
-                            setOutputMode("pptx");
-                          }}
-                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                            isSelected && outputMode === "pptx"
-                              ? "bg-[#10a37f] text-white"
-                              : "bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700"
-                          }`}
-                          title="Buka Presentasi PowerPoint (PPTX)"
-                          aria-label={`Buka Presentasi PowerPoint untuk ${rec.judulRapat}`}
-                        >
-                          <Presentation size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedId(rec.id);
-                            setOutputMode("f4");
-                            window.setTimeout(() => window.print(), 80);
-                          }}
-                          className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition-colors cursor-pointer"
-                          title="Cetak / Simpan PDF (F4)"
-                          aria-label={`Cetak Berkas F4 untuk ${rec.judulRapat}`}
-                        >
-                          <Printer size={14} />
-                        </button>
-                        {records.length > 1 && (
-                          <button
-                            type="button"
-                            data-confirm-delete="true"
-                            data-confirm-label={rec.judulRapat}
-                            onClick={() => handleDeleteRecord(rec.id)}
-                            className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-colors cursor-pointer"
-                            title={`Hapus berkas ${rec.judulRapat}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* OUTPUT FORMAT SWITCHER: OFFICIAL F4 DOCUMENT vs POWERPOINT PRESENTATION */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 p-2.5 drop-shadow-card">
+      {/* 3-SHEET NAVIGATION BAR (Hidden on Print) */}
+      <div className="no-print flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 p-2.5 drop-shadow-card">
         <div
           role="tablist"
-          aria-label="Pilih Format Output Rapat"
+          aria-label="Pilih Sheet Rapat dan Koordinasi"
           className="inline-flex flex-wrap items-center gap-1.5"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={outputMode === "f4"}
-            data-testid="rapat-tab-f4"
-            onClick={() => setOutputMode("f4")}
+            aria-selected={activeSheet === "rekap"}
+            data-testid="rapat-sheet-rekap"
+            onClick={() => setActiveSheet("rekap")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
-              outputMode === "f4"
+              activeSheet === "rekap"
                 ? "bg-[#10a37f] text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
-            <FileText size={15} />
-            Berkas Resmi F4 (UMAN &amp; Notulen)
+            <ClipboardList size={15} />
+            <span>Daftar Rekapitulasi Rapat</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
+                activeSheet === "rekap"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {records.length}
+            </span>
           </button>
 
           <button
             type="button"
             role="tab"
-            aria-selected={outputMode === "pptx"}
-            data-testid="rapat-tab-pptx"
-            onClick={() => setOutputMode("pptx")}
+            aria-selected={activeSheet === "uman"}
+            data-testid="rapat-sheet-uman"
+            onClick={() => setActiveSheet("uman")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
-              outputMode === "pptx"
+              activeSheet === "uman"
+                ? "bg-[#10a37f] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            <FileText size={15} />
+            <span>Berkas UMAN &amp; Notulen</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSheet === "pptx"}
+            data-testid="rapat-sheet-pptx"
+            onClick={() => setActiveSheet("pptx")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+              activeSheet === "pptx"
                 ? "bg-[#10a37f] text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <Presentation size={15} />
-            Presentasi PowerPoint (PPTX)
+            <span>PowerPoint</span>
           </button>
         </div>
 
-        <p className="text-[11px] font-semibold text-slate-500 px-2 truncate">
-          Rapat Aktif: <span className="text-slate-800 font-bold">{activeRecord.judulRapat}</span>
-        </p>
+        <div className="flex items-center gap-2 px-2 min-w-0">
+          <span className="text-[11px] font-bold text-slate-500 shrink-0">Rapat Aktif:</span>
+          {records.length > 1 ? (
+            <select
+              aria-label="Pilih Rapat Aktif"
+              data-testid="active-rapat-selector"
+              value={activeRecord.id}
+              onChange={(e) => setSelectedId(e.target.value)}
+              className="max-w-[320px] truncate px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white text-[11px] font-bold text-slate-800 outline-none focus:border-[#10a37f] cursor-pointer"
+            >
+              {records.map((rec, idx) => (
+                <option key={rec.id} value={rec.id}>
+                  {idx + 1}. {rec.judulRapat}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="text-[11px] font-bold text-slate-800 truncate max-w-[300px]">
+              {activeRecord.judulRapat}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* OUTPUT VIEWPORT */}
-      {outputMode === "f4" ? (
-        <OfficialRapatDocument
-          record={activeRecord}
-          onUpdatePhoto={handleUpdateActivePhoto}
-        />
-      ) : (
-        <RapatPresentationDeck
-          deck={presentationDeck}
-          periodFilter={periodFilter}
-          onChangePeriodFilter={handleChangePeriodFilter}
-          isSyncingData={isSyncingMutu}
-        />
+      {/* SHEET 1: DAFTAR REKAPITULASI RAPAT (Default Initial View) */}
+      {activeSheet === "rekap" && (
+        <div
+          data-testid="rapat-panel-rekap"
+          className="no-print bg-white rounded-3xl border border-slate-200/80 drop-shadow-card p-5 md:p-6 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-lg md:text-xl font-extrabold text-slate-900">
+                Daftar Rekapitulasi Rapat Komite Mutu
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                data-testid="add-new-rapat-btn"
+                onClick={handleOpenNewForm}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#10a37f] hover:bg-[#0e8f6e] text-white text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
+              >
+                <Plus size={16} />
+                Buat Berkas Rapat Baru
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border border-slate-300 text-xs">
+              <thead>
+                <tr className="bg-slate-100 text-slate-900 font-extrabold uppercase">
+                  <th className="border border-slate-300 py-3 px-3 text-center w-12">No</th>
+                  <th className="border border-slate-300 py-3 px-3 text-center w-36">
+                    Kategori
+                  </th>
+                  <th className="border border-slate-300 py-3 px-3 text-left">
+                    Agenda / Judul Rapat
+                  </th>
+                  <th className="border border-slate-300 py-3 px-3 text-center w-44">
+                    Hari / Tanggal
+                  </th>
+                  <th className="border border-slate-300 py-3 px-3 text-center w-40">
+                    Pimpinan &amp; Notulen
+                  </th>
+                  <th className="border border-slate-300 py-3 px-3 text-center w-24">
+                    Peserta
+                  </th>
+                  <th className="border border-slate-300 py-3 px-3 text-center w-44">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((rec, idx) => {
+                  const isSelected = rec.id === activeRecord.id;
+                  return (
+                    <tr
+                      key={rec.id}
+                      onClick={() => setSelectedId(rec.id)}
+                      className={`cursor-pointer transition-colors ${
+                        isSelected
+                          ? "bg-emerald-50/80 font-semibold"
+                          : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <td className="border border-slate-300 py-3 px-3 text-center font-bold text-slate-700">
+                        {idx + 1}
+                      </td>
+                      <td className="border border-slate-300 py-3 px-3 text-center">
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-100/80 text-emerald-900 font-extrabold text-[11px] border border-emerald-200">
+                          {rec.kategoriRapat}
+                        </span>
+                      </td>
+                      <td className="border border-slate-300 py-3 px-3 text-left font-bold text-slate-900">
+                        {rec.judulRapat}
+                        <span className="block text-[11px] text-slate-500 font-normal mt-0.5">
+                          Tempat: {rec.tempatRapat} • {rec.waktuRapat}
+                        </span>
+                      </td>
+                      <td className="border border-slate-300 py-3 px-3 text-center font-semibold text-slate-700">
+                        {formatIndonesianDateWithDay(rec.tanggalRapat)}
+                      </td>
+                      <td className="border border-slate-300 py-3 px-3 text-center text-slate-700">
+                        <span className="font-bold block">{rec.pimpinanPertemuanNama}</span>
+                        <span className="text-[11px] text-slate-500">
+                          Notulen: {rec.notulisNama}
+                        </span>
+                      </td>
+                      <td className="border border-slate-300 py-3 px-3 text-center font-bold text-emerald-700">
+                        {rec.pesertaHadir.filter((p) => p.nama.trim()).length} Orang
+                      </td>
+                      <td
+                        className="border border-slate-300 py-3 px-3 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(rec.id);
+                              setActiveSheet("uman");
+                            }}
+                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-[#10a37f] text-white hover:bg-[#0e8f6e]"
+                                : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                            }`}
+                            title="Buka Berkas UMAN & Notulen (F4)"
+                          >
+                            Buka UMAN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(rec.id);
+                              setActiveSheet("pptx");
+                            }}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition-colors cursor-pointer"
+                            title="Buka Sheet PowerPoint"
+                            aria-label={`Buka PowerPoint untuk ${rec.judulRapat}`}
+                          >
+                            <Presentation size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditForm(rec)}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition-colors cursor-pointer"
+                            title="Edit Berkas Rapat"
+                            aria-label={`Edit berkas ${rec.judulRapat}`}
+                          >
+                            <Edit3 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(rec.id);
+                              setActiveSheet("uman");
+                              window.setTimeout(() => window.print(), 140);
+                            }}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition-colors cursor-pointer"
+                            title="Cetak / Simpan PDF (F4)"
+                            aria-label={`Cetak Berkas F4 untuk ${rec.judulRapat}`}
+                          >
+                            <Printer size={14} />
+                          </button>
+                          {records.length > 1 && (
+                            <button
+                              type="button"
+                              data-confirm-delete="true"
+                              data-confirm-label={rec.judulRapat}
+                              onClick={() => handleDeleteRecord(rec.id)}
+                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition-colors cursor-pointer"
+                              title={`Hapus berkas ${rec.judulRapat}`}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* SHEET 2: BERKAS UMAN & NOTULEN (F4) */}
+      {activeSheet === "uman" && (
+        <div data-testid="rapat-panel-uman">
+          <OfficialRapatDocument
+            record={activeRecord}
+            onUpdatePhoto={handleUpdateActivePhoto}
+          />
+        </div>
+      )}
+
+      {/* SHEET 3: POWERPOINT */}
+      {activeSheet === "pptx" && (
+        <div data-testid="rapat-panel-pptx">
+          <RapatPresentationDeck
+            deck={presentationDeck}
+            periodFilter={periodFilter}
+            onChangePeriodFilter={handleChangePeriodFilter}
+            isSyncingData={isSyncingMutu}
+          />
+        </div>
       )}
 
       {/* MODAL FORM INPUT / EDIT RAPAT & NOTULENSI */}
@@ -727,7 +791,7 @@ export default function RapatKoordinasiPage() {
               <div className="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-5 space-y-4">
                 <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                   <Calendar size={15} className="text-emerald-600" />
-                  1. Identitas Pertemuan &amp; Surat Undangan (Halaman 1)
+                  1. Identitas Rapat &amp; Surat Undangan (Halaman 1)
                 </h4>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -755,7 +819,7 @@ export default function RapatKoordinasiPage() {
 
                   <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Agenda / Judul Pertemuan *
+                      Agenda / Judul Rapat *
                     </label>
                     <input
                       type="text"
@@ -833,7 +897,7 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Tempat Pertemuan
+                      Tempat Rapat
                     </label>
                     <input
                       type="text"
@@ -850,7 +914,7 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Waktu Pertemuan
+                      Waktu Rapat
                     </label>
                     <input
                       type="text"
@@ -939,7 +1003,7 @@ export default function RapatKoordinasiPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <Users size={15} className="text-emerald-600" />
-                    2. Daftar Hadir Pertemuan &amp; Pengesahan Direktur (Halaman 2)
+                    2. Daftar Hadir Rapat &amp; Pengesahan Direktur (Halaman 2)
                   </h4>
 
                   <button
@@ -1089,7 +1153,7 @@ export default function RapatKoordinasiPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <FileText size={15} className="text-emerald-600" />
-                    3. Tabel Notulen Pertemuan, Pembahasan &amp; Rekomendasi (Halaman 4 &amp; 5)
+                    3. Tabel Notulen Rapat, Pembahasan &amp; Rekomendasi (Halaman 4 &amp; 5)
                   </h4>
 
                   <button
@@ -1190,7 +1254,7 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nama Pimpinan Pertemuan (Tanda Tangan Kiri Hal. 5)
+                      Nama Pimpinan Rapat (Tanda Tangan Kiri Hal. 5)
                     </label>
                     <input
                       type="text"

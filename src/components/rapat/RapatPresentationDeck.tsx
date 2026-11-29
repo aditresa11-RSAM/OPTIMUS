@@ -348,7 +348,7 @@ export default function RapatPresentationDeck({
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-slate-400 font-semibold">Pimpinan Pertemuan</p>
+                    <p className="text-[10px] text-slate-400 font-semibold">Pimpinan Rapat</p>
                     <p className="font-bold text-slate-900">{deck.meta.pimpinanNama}</p>
                   </div>
                   <div>

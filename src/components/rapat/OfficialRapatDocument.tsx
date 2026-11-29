@@ -307,7 +307,7 @@ export default function OfficialRapatDocument({
 
               <div className="text-center my-2">
                 <h2 className="text-[12.5pt] font-bold tracking-wide uppercase">
-                  DAFTAR HADIR PERTEMUAN
+                  DAFTAR HADIR RAPAT
                 </h2>
               </div>
 
@@ -391,7 +391,7 @@ export default function OfficialRapatDocument({
             >
               <div className="mb-4">
                 <h2 className="text-[12.5pt] font-semibold text-black">
-                  Dokumentasi Pertemuan {record.judulRapat}
+                  Dokumentasi Rapat {record.judulRapat}
                 </h2>
               </div>
 
@@ -404,7 +404,7 @@ export default function OfficialRapatDocument({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={photoSrc}
-                      alt={`Dokumentasi Pertemuan ${idx + 1}`}
+                      alt={`Dokumentasi Rapat ${idx + 1}`}
                       decoding="async"
                       className="w-full h-full object-cover"
                     />
@@ -448,7 +448,7 @@ export default function OfficialRapatDocument({
                       rowSpan={2}
                       className="border border-black p-3 align-top font-medium w-[27%]"
                     >
-                      Notulen Pertemuan
+                      Notulen Rapat
                     </td>
                     <td colSpan={2} className="border border-black p-3 font-semibold">
                       {record.judulRapat}
@@ -541,7 +541,7 @@ export default function OfficialRapatDocument({
               {/* Dual Signature Block Below Table: Pimpinan Pertemuan (Left) & Notulen (Right) */}
               <div className="mt-7 grid grid-cols-2 gap-8 text-[11.5pt] px-6">
                 <div className="text-center">
-                  <p className="font-medium">Pimpinan Pertemuan</p>
+                  <p className="font-medium">Pimpinan Rapat</p>
                   <div className="h-16" />
                   <p className="font-bold border-b border-dotted border-black inline-block min-w-[190px] pb-0.5">
                     {record.pimpinanPertemuanNama}

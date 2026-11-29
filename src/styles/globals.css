@@ -201,9 +201,10 @@ td > input[type="date"] {
   background: #0e8f6e;
 }
 
-/* Razor-thin table scrollbar (3px, zero arrows, transparent track) */
+/* Razor-thin table scrollbar (3px, zero arrows, transparent track)
+   Keep overscroll-behavior-y: auto so vertical wheel scrolling always chains cleanly to the page */
 .ultra-thin-scrollbar {
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: auto;
 }
 
 .ultra-thin-scrollbar::-webkit-scrollbar {
@@ -458,23 +459,62 @@ td > input[type="date"] {
     0 6px 14px rgba(0, 0, 0, 0.05);
 }
 
-/* Dashboard 3D Elevated Card Drop Shadow (for Hero & Section Cards) */
+/* Dashboard 3D Elevated Card Drop Shadow (for Hero & Section Cards)
+   Optimized 2-layer static elevation with zero hover box-shadow transitions so rapid scrolling
+   across large dashboard surfaces stays locked at smooth frame rates */
 .dashboard-3d-cards .drop-shadow-card,
 .dashboard-3d-cards .clay-surface {
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.14),
-    0 4px 8px rgba(0, 0, 0, 0.16),
-    0 8px 16px -2px rgba(0, 0, 0, 0.18),
-    0 0 10px rgba(0, 0, 0, 0.08);
+    0 2px 6px rgba(15, 23, 42, 0.1),
+    0 10px 24px -6px rgba(15, 23, 42, 0.14);
+  transition: none;
 }
 
 .dashboard-3d-cards .drop-shadow-card:hover,
 .dashboard-3d-cards .clay-surface:hover {
   box-shadow:
-    0 2px 4px rgba(0, 0, 0, 0.14),
-    0 8px 16px rgba(0, 0, 0, 0.18),
-    0 14px 26px -3px rgba(0, 0, 0, 0.22),
-    0 0 12px rgba(0, 0, 0, 0.09);
+    0 2px 6px rgba(15, 23, 42, 0.1),
+    0 10px 24px -6px rgba(15, 23, 42, 0.14);
+}
+
+.dashboard-3d-cards .drop-shadow-table {
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.06),
+    0 8px 18px -6px rgba(15, 23, 42, 0.09);
+}
+
+/* Dashboard KPI Cards: GPU-composited transform lift only (no animated multi-layer box-shadow repaints) */
+.dashboard-3d-cards .clay-card-emerald,
+.dashboard-3d-cards .clay-card-red,
+.dashboard-3d-cards .clay-card-blue,
+.dashboard-3d-cards .clay-card-orange {
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 10px 22px -6px rgba(15, 23, 42, 0.1);
+  transition: transform 0.15s ease-out, border-color 0.15s ease-out;
+  will-change: auto;
+  contain: layout style paint;
+}
+
+.dashboard-3d-cards .clay-card-emerald:hover,
+.dashboard-3d-cards .clay-card-red:hover,
+.dashboard-3d-cards .clay-card-blue:hover,
+.dashboard-3d-cards .clay-card-orange:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 10px 22px -6px rgba(15, 23, 42, 0.1);
+}
+
+.dashboard-3d-cards .clay-select {
+  transition: border-color 0.15s ease;
+}
+
+.dashboard-3d-cards .clay-select:hover {
+  transform: none;
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.03),
+    0 6px 14px rgba(0, 0, 0, 0.05);
 }
 
 /* Inset Slot for Sliders, Progress Bars, Sunken Areas */

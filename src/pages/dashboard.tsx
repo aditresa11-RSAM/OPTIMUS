@@ -133,9 +133,8 @@ const TwoDShadowBar = (props: any) => {
     <g>
       <path
         d={path}
-        fill="#000000"
-        opacity="0.18"
-        style={{ transform: "translate(3px, 3px)", filter: "blur(1.5px)" }}
+        fill="rgba(15, 23, 42, 0.12)"
+        transform="translate(2.5, 2.5)"
       />
       <path d={path} fill={fill} />
     </g>
@@ -158,18 +157,20 @@ export default function Dashboard() {
   const setDataMutuList = useStore((state) => state.setDataMutuList);
   const indicatorProfiles = useStore((state) => state.indicatorProfiles);
 
-  const inmCount = indicatorProfiles.filter(
-    (p) => normalizeCategory(p.category) === "INM",
-  ).length;
-  const impRsCount = indicatorProfiles.filter(
-    (p) => normalizeCategory(p.category) === "IMP-RS",
-  ).length;
-  const impUnitCount = indicatorProfiles.filter(
-    (p) => normalizeCategory(p.category) === "IMP-Unit",
-  ).length;
-  const spmCount = indicatorProfiles.filter(
-    (p) => normalizeCategory(p.category) === "SPM",
-  ).length;
+  const { inmCount, impRsCount, impUnitCount, spmCount } = useMemo(() => {
+    let inm = 0;
+    let impRs = 0;
+    let impUnit = 0;
+    let spm = 0;
+    for (const p of indicatorProfiles) {
+      const cat = normalizeCategory(p.category);
+      if (cat === "INM") inm++;
+      else if (cat === "IMP-RS") impRs++;
+      else if (cat === "IMP-Unit") impUnit++;
+      else if (cat === "SPM") spm++;
+    }
+    return { inmCount: inm, impRsCount: impRs, impUnitCount: impUnit, spmCount: spm };
+  }, [indicatorProfiles]);
 
   const [tableCategory, setTableCategory] = useState<
     "INM" | "IMP-RS" | "IMP-Unit" | "SPM"
@@ -445,71 +446,105 @@ export default function Dashboard() {
     selectedSemester,
   ]);
 
-  const buildTableRowForProfile = (item: any, index: number) => {
-    const matchingEntries = filteredDataMutu.filter(
-      (d) => d.indikator_id === item.id,
-    );
-    let capaianVal = 0;
-    let status: "green" | "orange" | "red" = "red";
+  // Pre-index filtered records by indikator_id for O(1) table row aggregation
+  const filteredDataByIndikatorId = useMemo(() => {
+    const map = new Map<string, typeof filteredDataMutu>();
+    for (const d of filteredDataMutu) {
+      if (!d.indikator_id) continue;
+      const list = map.get(d.indikator_id);
+      if (list) list.push(d);
+      else map.set(d.indikator_id, [d]);
+    }
+    return map;
+  }, [filteredDataMutu]);
 
-    if (matchingEntries.length > 0) {
-      const agg = aggregateEntriesCapaian(matchingEntries);
-      capaianVal = agg.capaian;
-      const rawTarget = item.target || matchingEntries[0]?.target || 80;
-      const evalRes = evaluateAchievementStatus(
-        capaianVal,
-        rawTarget,
+  const buildTableRowForProfile = React.useCallback(
+    (item: any, index: number) => {
+      const matchingEntries = filteredDataByIndikatorId.get(item.id) || [];
+      let capaianVal = 0;
+      let status: "green" | "orange" | "red" = "red";
+
+      if (matchingEntries.length > 0) {
+        const agg = aggregateEntriesCapaian(matchingEntries);
+        capaianVal = agg.capaian;
+        const rawTarget = item.target || matchingEntries[0]?.target || 80;
+        const evalRes = evaluateAchievementStatus(
+          capaianVal,
+          rawTarget,
+          item.reverse,
+        );
+        status = evalRes.colorStatus;
+      }
+
+      const formattedTarget = formatTarget(
+        item.target,
+        item.measurement_unit,
         item.reverse,
       );
-      status = evalRes.colorStatus;
-    }
 
-    const formattedTarget = formatTarget(
-      item.target,
-      item.measurement_unit,
-      item.reverse,
-    );
+      const uniqueUnits = Array.from(
+        new Set(matchingEntries.map((e) => e.unit).filter(Boolean)),
+      );
 
-    const uniqueUnits = Array.from(
-      new Set(matchingEntries.map((e) => e.unit).filter(Boolean)),
-    );
-
-    return {
-      no: index + 1,
-      id: item.id,
-      name: item.indicator_title,
-      category: normalizeCategory(item.category),
-      target: formattedTarget,
-      targetNum: parseNumericTarget(item.target, 80),
-      capaian: matchingEntries.length > 0 ? `${capaianVal.toFixed(1)}%` : "0%",
-      status: matchingEntries.length > 0 ? status : "red",
-      unit_id: uniqueUnits.length > 0 ? uniqueUnits.join(", ") : "-",
-      tanggal:
-        matchingEntries.length > 0
-          ? matchingEntries[matchingEntries.length - 1].tanggal
-          : "-",
-    };
-  };
+      return {
+        no: index + 1,
+        id: item.id,
+        name: item.indicator_title,
+        category: normalizeCategory(item.category),
+        target: formattedTarget,
+        targetNum: parseNumericTarget(item.target, 80),
+        capaian: matchingEntries.length > 0 ? `${capaianVal.toFixed(1)}%` : "0%",
+        status: matchingEntries.length > 0 ? status : "red",
+        unit_id: uniqueUnits.length > 0 ? uniqueUnits.join(", ") : "-",
+        tanggal:
+          matchingEntries.length > 0
+            ? matchingEntries[matchingEntries.length - 1].tanggal
+            : "-",
+      };
+    },
+    [filteredDataByIndikatorId],
+  );
 
   // Map 13 indicators table data based strictly on standard INM profiles (used by KPI cards)
-  const inmTableData = strictlyInmProfiles.map((item, index) =>
-    buildTableRowForProfile(item, index),
+  const inmTableData = useMemo(
+    () =>
+      strictlyInmProfiles.map((item, index) =>
+        buildTableRowForProfile(item, index),
+      ),
+    [strictlyInmProfiles, buildTableRowForProfile],
   );
 
   // Realtime table rows for currently selected category tab (INM / IMP-RS / IMP-Unit / SPM)
-  const activeTableData = activeTableProfiles.map((item, index) =>
-    buildTableRowForProfile(item, index),
+  const activeTableData = useMemo(
+    () =>
+      tableCategory === "INM"
+        ? inmTableData
+        : activeTableProfiles.map((item, index) =>
+            buildTableRowForProfile(item, index),
+          ),
+    [tableCategory, inmTableData, activeTableProfiles, buildTableRowForProfile],
   );
 
-  // Full active indicators table data (INM, IMP-RS, IMP-Unit, SPM) for "Total Indikator Aktif" modal
-  const allIndicatorsTableData = indicatorProfiles.map((item, index) =>
-    buildTableRowForProfile(item, index),
+  // Lazy-computed full active indicators table data (only built when "Total Indikator Aktif" modal is open)
+  const allIndicatorsTableData = useMemo(
+    () =>
+      activeModal === "ALL"
+        ? indicatorProfiles.map((item, index) =>
+            buildTableRowForProfile(item, index),
+          )
+        : [],
+    [activeModal, indicatorProfiles, buildTableRowForProfile],
   );
 
-  const tercapaiCount = inmTableData.filter((i) => i.status === "green").length;
-  const belumTercapaiCount = inmTableData.filter(
-    (i) => i.status === "red" || i.status === "orange",
-  ).length;
+  const { tercapaiCount, belumTercapaiCount } = useMemo(() => {
+    let tercapai = 0;
+    let belum = 0;
+    for (const row of inmTableData) {
+      if (row.status === "green") tercapai++;
+      else if (row.status === "red" || row.status === "orange") belum++;
+    }
+    return { tercapaiCount: tercapai, belumTercapaiCount: belum };
+  }, [inmTableData]);
 
   // Comparison Period Configurations (Baseline vs Current)
   const currFilterConfig: PeriodFilterConfig = useMemo(
@@ -541,8 +576,9 @@ export default function Dashboard() {
   );
 
   const baseFilteredDataMutu = useMemo(
-    () => filterDataMutuByPeriod(dataMutuList, baseFilterConfig),
-    [dataMutuList, baseFilterConfig],
+    () =>
+      isCompareMode ? filterDataMutuByPeriod(dataMutuList, baseFilterConfig) : [],
+    [isCompareMode, dataMutuList, baseFilterConfig],
   );
 
   const currPeriodLabel = useMemo(
@@ -564,16 +600,21 @@ export default function Dashboard() {
 
   const activeTableComparisonRows = useMemo(
     () =>
-      buildInmComparisonRows(
-        activeTableProfiles,
-        baseFilteredDataMutu,
-        filteredDataMutu,
-        formatTarget,
-      ),
-    [activeTableProfiles, baseFilteredDataMutu, filteredDataMutu],
+      isCompareMode
+        ? buildInmComparisonRows(
+            activeTableProfiles,
+            baseFilteredDataMutu,
+            filteredDataMutu,
+            formatTarget,
+          )
+        : [],
+    [isCompareMode, activeTableProfiles, baseFilteredDataMutu, filteredDataMutu],
   );
 
   const activeTableComparisonStats = useMemo(() => {
+    if (!isCompareMode) {
+      return { baseTercapai: 0, currTercapai: 0, improved: 0, declined: 0, unchanged: 0 };
+    }
     const baseTercapai = activeTableComparisonRows.filter(
       (r) => r.baseHasData && r.baseStatus === "green",
     ).length;
@@ -590,39 +631,41 @@ export default function Dashboard() {
       (r) => r.trendStatus === "unchanged",
     ).length;
     return { baseTercapai, currTercapai, improved, declined, unchanged };
-  }, [activeTableComparisonRows]);
+  }, [isCompareMode, activeTableComparisonRows]);
 
   const ikpComparisonSummary = useMemo(
-    () => buildIkpComparisonSummary(baseFilteredDataMutu, filteredDataMutu),
-    [baseFilteredDataMutu, filteredDataMutu],
+    () =>
+      isCompareMode
+        ? buildIkpComparisonSummary(baseFilteredDataMutu, filteredDataMutu)
+        : { totalBase: 0, totalCurr: 0, totalDelta: 0, items: [] },
+    [isCompareMode, baseFilteredDataMutu, filteredDataMutu],
   );
 
-  // IKP (Insiden Keselamatan Pasien) Aggregation Logic
-  const ikpDataRaw = filteredDataMutu.filter((d) => d.kategori === "IKP");
-  const totalIkp = {
-    KPC: ikpDataRaw.reduce((sum, item) => sum + (Number(item.kpc) || 0), 0),
-    KNC: ikpDataRaw.reduce((sum, item) => sum + (Number(item.knc) || 0), 0),
-    KTC: ikpDataRaw.reduce((sum, item) => sum + (Number(item.ktc) || 0), 0),
-    KTD: ikpDataRaw.reduce((sum, item) => sum + (Number(item.ktd) || 0), 0),
-    Sentinel: ikpDataRaw.reduce(
-      (sum, item) => sum + (Number(item.sentinel) || 0),
-      0,
-    ),
-  };
-
-  // Convert to clean list of records with count > 0 for Pie Chart representation (Diagram Lingkaran saja)
-  const ikpPieData = [
-    { name: "KPC", value: totalIkp.KPC, color: "#10a37f" },
-    { name: "KNC", value: totalIkp.KNC, color: "#3b82f6" },
-    { name: "KTC", value: totalIkp.KTC, color: "#eab308" },
-    { name: "KTD", value: totalIkp.KTD, color: "#f97316" },
-    { name: "Sentinel", value: totalIkp.Sentinel, color: "#ef4444" },
-  ].filter((item) => item.value > 0);
-
-  const totalIncidentCount = ikpPieData.reduce(
-    (sum, item) => sum + item.value,
-    0,
-  );
+  // IKP (Insiden Keselamatan Pasien) Aggregation Logic (Memoized)
+  const { ikpDataRaw, totalIkp, ikpPieData, totalIncidentCount } = useMemo(() => {
+    const raw = filteredDataMutu.filter((d) => d.kategori === "IKP");
+    const totals = {
+      KPC: raw.reduce((sum, item) => sum + (Number(item.kpc) || 0), 0),
+      KNC: raw.reduce((sum, item) => sum + (Number(item.knc) || 0), 0),
+      KTC: raw.reduce((sum, item) => sum + (Number(item.ktc) || 0), 0),
+      KTD: raw.reduce((sum, item) => sum + (Number(item.ktd) || 0), 0),
+      Sentinel: raw.reduce((sum, item) => sum + (Number(item.sentinel) || 0), 0),
+    };
+    const pie = [
+      { name: "KPC", value: totals.KPC, color: "#10a37f" },
+      { name: "KNC", value: totals.KNC, color: "#3b82f6" },
+      { name: "KTC", value: totals.KTC, color: "#eab308" },
+      { name: "KTD", value: totals.KTD, color: "#f97316" },
+      { name: "Sentinel", value: totals.Sentinel, color: "#ef4444" },
+    ].filter((item) => item.value > 0);
+    const totalCount = pie.reduce((sum, item) => sum + item.value, 0);
+    return {
+      ikpDataRaw: raw,
+      totalIkp: totals,
+      ikpPieData: pie,
+      totalIncidentCount: totalCount,
+    };
+  }, [filteredDataMutu]);
 
   // Find detail setup of chosen indicator
   const selectedIndikatorProfile = useMemo(() => {
@@ -631,14 +674,17 @@ export default function Dashboard() {
 
   const comparativeChartData = useMemo(
     () =>
-      buildComparativeChartSeries(
-        selectedIndikatorProfile,
-        activeIndikatorId,
-        baseFilteredDataMutu,
-        filteredDataMutu,
-        currFilterConfig,
-      ),
+      isCompareMode
+        ? buildComparativeChartSeries(
+            selectedIndikatorProfile,
+            activeIndikatorId,
+            baseFilteredDataMutu,
+            filteredDataMutu,
+            currFilterConfig,
+          )
+        : [],
     [
+      isCompareMode,
       selectedIndikatorProfile,
       activeIndikatorId,
       baseFilteredDataMutu,
@@ -648,9 +694,18 @@ export default function Dashboard() {
   );
 
   const comparativeChartStats = useMemo(() => {
-    const currMatching = filteredDataMutu.filter(
-      (d) => d.indikator_id === activeIndikatorId,
-    );
+    if (!isCompareMode) {
+      return {
+        currAvg: 0,
+        baseAvg: 0,
+        delta: 0,
+        hasCurr: false,
+        hasBase: false,
+        targetNum: 80,
+        isRev: false,
+      };
+    }
+    const currMatching = filteredDataByIndikatorId.get(activeIndikatorId) || [];
     const baseMatching = baseFilteredDataMutu.filter(
       (d) => d.indikator_id === activeIndikatorId,
     );
@@ -683,7 +738,8 @@ export default function Dashboard() {
       isRev,
     };
   }, [
-    filteredDataMutu,
+    isCompareMode,
+    filteredDataByIndikatorId,
     baseFilteredDataMutu,
     activeIndikatorId,
     selectedIndikatorProfile,
@@ -691,9 +747,7 @@ export default function Dashboard() {
 
   // Compute real-time monthly performance for chosen indicator based strictly on standard input records
   const selectedChartData = useMemo(() => {
-    const matching = filteredDataMutu.filter(
-      (d) => d.indikator_id === activeIndikatorId,
-    );
+    const matching = filteredDataByIndikatorId.get(activeIndikatorId) || [];
     if (matching.length === 0) return [];
 
     // Group actual records by Month index (timezone-safe) to yield authentic progress statistics
@@ -723,7 +777,7 @@ export default function Dashboard() {
           Target: numTarget,
         };
       });
-  }, [filteredDataMutu, activeIndikatorId, selectedIndikatorProfile]);
+  }, [filteredDataByIndikatorId, activeIndikatorId, selectedIndikatorProfile]);
 
   const selectedChartAnalysis = useMemo(() => {
     if (
@@ -870,11 +924,11 @@ export default function Dashboard() {
   ]);
 
   return (
-    <div className="dashboard-3d-cards space-y-5 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-6 w-full max-w-full px-2 sm:px-4 md:px-0 md:overflow-visible">
+    <div className="dashboard-3d-cards space-y-5 md:space-y-6 pb-6 w-full max-w-full px-2 sm:px-4 md:px-0 md:overflow-visible">
       {/* Welcome Hero Greeting Banner - 3D Out-of-Bounds Pop-Out Character Style (Aligned with Sidebar Menu) */}
-      <div className="relative pt-0 group">
+      <div className="relative pt-0">
         {/* Card Main Body (Clipped inside rounded-3xl border) */}
-        <div className="bg-white rounded-3xl border border-emerald-200/60 drop-shadow-card p-4 sm:p-5 md:py-5 md:px-6 relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 min-h-[152px] sm:min-h-[162px] transition-all duration-300">
+        <div className="bg-white rounded-3xl border border-emerald-200/60 drop-shadow-card p-4 sm:p-5 md:py-5 md:px-6 relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 min-h-[152px] sm:min-h-[162px]">
           {/* Top Edge Highlight Line */}
           <div className="absolute top-0 left-8 right-8 h-[1.5px] bg-gradient-to-r from-transparent via-emerald-400/30 to-transparent pointer-events-none" />
 
@@ -884,6 +938,7 @@ export default function Dashboard() {
             <img
               src="/uploads/hospital_background_3d.png?v=3"
               alt="Gedung RSUD Al-Mulk 3D Animation"
+              decoding="async"
               className="w-full h-full object-cover object-[center_35%] opacity-100 select-none"
             />
           </div>
@@ -891,7 +946,7 @@ export default function Dashboard() {
           {/* Left Side: Dynamic Greeting & Title with Accent Bar */}
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
             {/* Vertical Green Accent Bar */}
-            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_10px_rgba(16,163,127,0.35)]" />
 
             <div className="space-y-1 sm:space-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5">
@@ -901,7 +956,8 @@ export default function Dashboard() {
                   <img
                     src={greeting.image}
                     alt={greeting.text}
-                    className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 object-contain drop-shadow-[0_4px_10px_rgba(245,158,11,0.22)] select-none transition-transform duration-300 hover:scale-110"
+                    decoding="async"
+                    className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 object-contain select-none"
                   />
                 </h1>
               </div>
@@ -929,7 +985,8 @@ export default function Dashboard() {
           <img
             src="/uploads/medical_team_popout.png?v=3"
             alt="Tim Medis UOBK RSUD Al-Mulk"
-            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom drop-shadow-[0_10px_20px_rgba(16,163,127,0.22)] transition-transform duration-500 group-hover:scale-[1.03] origin-bottom"
+            decoding="async"
+            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom origin-bottom select-none"
           />
         </div>
       </div>
@@ -938,7 +995,7 @@ export default function Dashboard() {
       <div className="space-y-3 pt-1">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-[#10a37f] shadow-[0_0_8px_rgba(16,163,127,0.9)] animate-pulse" />
+            <div className="w-2 h-2 rounded-full bg-[#10a37f]" />
             <span className="text-xs sm:text-[13px] font-black text-slate-700 uppercase tracking-wide">
               REKAPITULASI CAPAIAN INDIKATOR MUTU RUMAH SAKIT
             </span>
@@ -951,7 +1008,7 @@ export default function Dashboard() {
           </div>
 
           {/* Filter Periode + Tombol Bandingkan Data */}
-          <div className="flex flex-wrap items-center gap-1.5 self-start lg:self-auto bg-white/95 backdrop-blur-xs p-1 sm:p-1.5 rounded-2xl border border-gray-100 shadow-xs">
+          <div className="flex flex-wrap items-center gap-1.5 self-start lg:self-auto bg-white p-1 sm:p-1.5 rounded-2xl border border-gray-100 shadow-xs">
             <div className="flex items-center gap-1.5 clay-select px-3 py-1.5 shrink-0">
               <Filter size={13} className="text-[#10a37f]" />
               <select
@@ -1053,7 +1110,7 @@ export default function Dashboard() {
         {isCompareMode && (
           <div
             data-testid="comparison-control-panel"
-            className="bg-white rounded-2xl border border-[#10a37f]/25 shadow-sm p-3 sm:p-4 transition-all duration-300"
+            className="bg-white rounded-2xl border border-[#10a37f]/25 shadow-sm p-3 sm:p-4"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               {/* Left: Mode Skala Perbandingan Segmented Tabs */}
@@ -1248,12 +1305,15 @@ export default function Dashboard() {
           className="clay-card-emerald p-3 sm:p-3.5 xl:p-4.5 2xl:p-5 flex flex-col cursor-pointer relative overflow-hidden group h-full select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           {/* Garis Warna Efek Bawah Card */}
-          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-emerald-400 to-emerald-600 shadow-[0_0_15px_rgba(16,163,127,0.8)] opacity-90 group-hover:opacity-100 group-hover:h-2.5 transition-all duration-300" />
-          <div className="absolute top-0 right-0 w-36 h-36 bg-emerald-200/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-emerald-400 to-emerald-600 opacity-95" />
+          <div
+            className="absolute top-0 right-0 w-36 h-36 rounded-full pointer-events-none"
+            style={{ background: "radial-gradient(circle, rgba(167,243,208,0.28) 0%, transparent 70%)" }}
+          />
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-start justify-between">
-              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-emerald text-white flex-shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <PhTarget weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white drop-shadow-sm" />
+              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-emerald text-white flex-shrink-0">
+                <PhTarget weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white" />
               </div>
               <div className="p-1 sm:p-1.5 xl:p-2 bg-emerald-100/70 border border-emerald-200/60 rounded-xl text-emerald-700 shadow-xs shrink-0">
                 <TrendUp weight="duotone" className="w-3.5 h-3.5 sm:w-4 sm:h-4 xl:w-5 xl:h-5" />
@@ -1280,17 +1340,15 @@ export default function Dashboard() {
               </div>
               <div className="h-1.5 sm:h-2 xl:h-2.5 w-full clay-inset rounded-full p-0.5 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full shadow-[0_1px_3px_rgba(16,185,129,0.5)] relative overflow-hidden transition-all duration-500"
+                  className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 rounded-full relative overflow-hidden"
                   style={{ width: `${(tercapaiCount / 13) * 100}%` }}
-                >
-                  <div className="absolute top-0 left-0 bottom-0 right-0 bg-white/30 animate-pulse" />
-                </div>
+                />
               </div>
             </div>
 
             <div className="relative z-10 mt-auto pt-2 sm:pt-2.5 xl:pt-3.5 border-t border-emerald-100/70">
               <span className="clay-badge-emerald px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 xl:py-2 rounded-full text-emerald-700 text-[9px] sm:text-[9.5px] xl:text-[10.5px] 2xl:text-xs font-extrabold flex items-center justify-center gap-1.5 w-full text-center whitespace-nowrap overflow-hidden text-ellipsis">
-                <span className="inline-block w-1.5 h-1.5 xl:w-2 xl:h-2 rounded-full bg-emerald-500 shrink-0 shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
+                <span className="inline-block w-1.5 h-1.5 xl:w-2 xl:h-2 rounded-full bg-emerald-500 shrink-0" />
                 <span className="truncate">
                   {tercapaiCount > 0
                     ? "Target INM Tercapai"
@@ -1316,12 +1374,15 @@ export default function Dashboard() {
           className="clay-card-red p-3 sm:p-3.5 xl:p-4.5 2xl:p-5 flex flex-col cursor-pointer relative overflow-hidden group h-full select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
         >
           {/* Garis Warna Efek Bawah Card */}
-          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-red-400 to-red-600 shadow-[0_0_15px_rgba(220,38,38,0.8)] opacity-90 group-hover:opacity-100 group-hover:h-2.5 transition-all duration-300" />
-          <div className="absolute top-0 right-0 w-36 h-36 bg-red-200/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-red-400 to-red-600 opacity-95" />
+          <div
+            className="absolute top-0 right-0 w-36 h-36 rounded-full pointer-events-none"
+            style={{ background: "radial-gradient(circle, rgba(254,202,202,0.28) 0%, transparent 70%)" }}
+          />
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-start justify-between">
-              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-red text-white flex-shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <PhWarning weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white drop-shadow-sm" />
+              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-red text-white flex-shrink-0">
+                <PhWarning weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white" />
               </div>
               <div className="p-1 sm:p-1.5 xl:p-2 bg-red-100/70 border border-red-200/60 rounded-xl text-red-600 shadow-xs shrink-0">
                 <TrendDown weight="duotone" className="w-3.5 h-3.5 sm:w-4 sm:h-4 xl:w-5 xl:h-5" />
@@ -1339,7 +1400,7 @@ export default function Dashboard() {
 
             <div className="relative z-10 mt-auto pt-2 sm:pt-2.5 xl:pt-3.5 border-t border-red-100/70">
               <span className="clay-badge-red px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 xl:py-2 rounded-full text-red-700 text-[9px] sm:text-[9.5px] xl:text-[10.5px] 2xl:text-xs font-extrabold flex items-center justify-center gap-1.5 w-full text-center whitespace-nowrap overflow-hidden text-ellipsis">
-                <span className="inline-block w-1.5 h-1.5 xl:w-2 xl:h-2 rounded-full bg-red-500 shrink-0 shadow-[0_0_8px_rgba(239,68,68,0.9)]" />
+                <span className="inline-block w-1.5 h-1.5 xl:w-2 xl:h-2 rounded-full bg-red-500 shrink-0" />
                 <span className="truncate">Perlu Perbaikan Mutu</span>
               </span>
             </div>
@@ -1361,12 +1422,15 @@ export default function Dashboard() {
           className="clay-card-blue p-3 sm:p-3.5 xl:p-4.5 2xl:p-5 flex flex-col cursor-pointer relative overflow-hidden group h-full select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           {/* Garis Warna Efek Bawah Card */}
-          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-blue-400 to-blue-600 shadow-[0_0_15px_rgba(37,99,235,0.8)] opacity-90 group-hover:opacity-100 group-hover:h-2.5 transition-all duration-300" />
-          <div className="absolute top-0 right-0 w-36 h-36 bg-blue-200/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-blue-400 to-blue-600 opacity-95" />
+          <div
+            className="absolute top-0 right-0 w-36 h-36 rounded-full pointer-events-none"
+            style={{ background: "radial-gradient(circle, rgba(191,219,254,0.28) 0%, transparent 70%)" }}
+          />
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-start justify-between">
-              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-blue text-white flex-shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <ShieldWarning weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white drop-shadow-sm" />
+              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-blue text-white flex-shrink-0">
+                <ShieldWarning weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white" />
               </div>
               <div className="p-1 sm:p-1.5 xl:p-2 bg-blue-100/70 border border-blue-200/60 rounded-xl text-blue-600 shadow-xs shrink-0">
                 <PhFileText weight="duotone" className="w-3.5 h-3.5 sm:w-4 sm:h-4 xl:w-5 xl:h-5" />
@@ -1390,11 +1454,11 @@ export default function Dashboard() {
             <div className="relative z-10 mt-auto pt-2 sm:pt-2.5 xl:pt-3.5 border-t border-blue-100/70">
               <div className="clay-badge-blue px-2 sm:px-2.5 xl:px-3 py-1 sm:py-1.5 xl:py-2 rounded-full flex items-center justify-between w-full gap-1">
                 <span className="text-blue-700 text-[9px] sm:text-[9.5px] xl:text-[10.5px] 2xl:text-xs font-extrabold flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0">
-                  <span className="inline-block w-1.5 h-1.5 xl:w-2 xl:h-2 rounded-full bg-blue-500 shrink-0 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+                  <span className="inline-block w-1.5 h-1.5 xl:w-2 xl:h-2 rounded-full bg-blue-500 shrink-0" />
                   Laporan Masuk
                 </span>
                 <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-600 text-white text-[7.5px] sm:text-[8px] xl:text-[9px] font-black uppercase flex items-center gap-1 shadow-xs shrink-0 whitespace-nowrap">
-                  Realtime <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                  Realtime <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-300" />
                 </span>
               </div>
             </div>
@@ -1416,12 +1480,15 @@ export default function Dashboard() {
           className="clay-card-orange p-3 sm:p-3.5 xl:p-4.5 2xl:p-5 flex flex-col cursor-pointer relative overflow-hidden group h-full select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
         >
           {/* Garis Warna Efek Bawah Card */}
-          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-orange-400 to-orange-600 shadow-[0_0_15px_rgba(234,88,12,0.8)] opacity-90 group-hover:opacity-100 group-hover:h-2.5 transition-all duration-300" />
-          <div className="absolute top-0 right-0 w-36 h-36 bg-orange-200/20 rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 right-0 h-1.5 md:h-2 bg-gradient-to-r from-orange-400 to-orange-600 opacity-95" />
+          <div
+            className="absolute top-0 right-0 w-36 h-36 rounded-full pointer-events-none"
+            style={{ background: "radial-gradient(circle, rgba(254,215,170,0.28) 0%, transparent 70%)" }}
+          />
           <div className="relative z-10 flex flex-col h-full">
             <div className="flex items-start justify-between">
-              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-orange text-white flex-shrink-0 transition-transform duration-200 group-hover:scale-105">
-                <ListChecks weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white drop-shadow-sm" />
+              <div className="p-2 sm:p-2.5 xl:p-3 rounded-2xl xl:rounded-[20px] clay-icon-orange text-white flex-shrink-0">
+                <ListChecks weight="duotone" className="h-5 w-5 sm:h-5.5 sm:w-5.5 xl:h-6.5 xl:w-6.5 text-white" />
               </div>
               <div className="p-1 sm:p-1.5 xl:p-2 bg-orange-100/70 border border-orange-200/60 rounded-xl text-orange-600 shadow-xs shrink-0">
                 <UsersThree weight="duotone" className="w-3.5 h-3.5 sm:w-4 sm:h-4 xl:w-5 xl:h-5" />
@@ -1565,19 +1632,17 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="overflow-hidden md:overflow-x-auto drop-shadow-table">
+        <div className="overflow-hidden drop-shadow-table">
           <div
             data-testid="dashboard-table-scroll-wrapper"
-            className={`overflow-x-auto ultra-thin-scrollbar ${
-              activeTableData.length > 15 ? "max-h-[640px] overflow-y-auto" : ""
-            }`}
+            className="overflow-x-auto ultra-thin-scrollbar touch-pan-y"
           >
             {!isCompareMode ? (
               <table
                 data-testid="dashboard-indicator-table"
                 className="w-full min-w-[400px] md:min-w-[700px] text-left border-collapse table-fixed"
               >
-                <thead className="sticky top-0 z-10">
+                <thead>
                   <tr className="bg-[#10a37f] text-white">
                     <th className="py-2 px-1.5 md:py-4 md:px-8 font-black text-[8px] md:text-xs border-r border-[#10a37f]/20 w-6 md:w-16 text-center">
                       NO
@@ -1607,7 +1672,7 @@ export default function Dashboard() {
                     activeTableData.map((item, idx) => (
                       <tr
                         key={item.id || idx}
-                        className={`border-b border-gray-50 hover:bg-emerald-50/45 transition-colors ${
+                        className={`border-b border-gray-50 hover:bg-emerald-50/45 ${
                           idx % 2 === 0 ? "bg-white" : "bg-[#fafdfc]"
                         }`}
                       >
@@ -1645,7 +1710,7 @@ export default function Dashboard() {
                 data-testid="inm-comparison-table"
                 className="w-full min-w-[640px] md:min-w-[860px] text-left border-collapse"
               >
-                <thead className="sticky top-0 z-10">
+                <thead>
                   <tr className="bg-[#10a37f] text-white">
                     <th className="py-3 px-2 md:py-4 md:px-5 font-black text-[9px] md:text-xs border-r border-white/15 w-10 md:w-14 text-center">
                       NO
@@ -1681,7 +1746,7 @@ export default function Dashboard() {
                     activeTableComparisonRows.map((row, idx) => (
                       <tr
                         key={row.id}
-                        className={`border-b border-gray-50 hover:bg-emerald-50/45 transition-colors ${
+                        className={`border-b border-gray-50 hover:bg-emerald-50/45 ${
                           idx % 2 === 0 ? "bg-white" : "bg-[#fafdfc]"
                         }`}
                       >
@@ -1758,7 +1823,7 @@ export default function Dashboard() {
       </div>
 
       {/* 2. Real-time Performance Interactive Chart (INM, IMP-RS, IMP-Unit, SPM) */}
-      <div className="clay-surface p-4 lg:p-8 space-y-4 md:space-y-6 transition-all duration-300">
+      <div className="clay-surface p-4 lg:p-8 space-y-4 md:space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 md:gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
@@ -1861,7 +1926,7 @@ export default function Dashboard() {
 
         {!isCompareMode && selectedChartData.length === 0 ? (
           <div className="w-full flex items-center justify-center">
-            <div className="flex flex-col items-center justify-center py-16 px-4 bg-slate-50/20 rounded-3xl border border-dashed border-gray-200 w-full animate-pulse">
+            <div className="flex flex-col items-center justify-center py-16 px-4 bg-slate-50/20 rounded-3xl border border-dashed border-gray-200 w-full">
               <div className="bg-slate-100 text-slate-400 p-4 rounded-full mb-3">
                 <Activity size={24} />
               </div>
@@ -1954,7 +2019,7 @@ export default function Dashboard() {
             </div>
 
             {/* Comparative Bar Chart */}
-            <div className="relative w-full h-[300px] shrink-0 mt-2">
+            <div className="relative w-full h-[300px] shrink-0 mt-2 touch-pan-y">
               <div className="absolute inset-0 overflow-hidden">
                 <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0}>
                   <ComposedChart
@@ -2059,7 +2124,7 @@ export default function Dashboard() {
             {/* Comparative Narrative Analysis */}
             <div className="w-full mt-4 bg-slate-50/70 p-5 md:p-6 rounded-2xl border border-slate-100/80">
               <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#10a37f] animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-[#10a37f]" />
                 Analisa Perbandingan Capaian ({baseShortTag} vs {currShortTag})
               </h4>
               <p className="text-sm text-slate-600 leading-relaxed font-medium text-justify">
@@ -2099,7 +2164,7 @@ export default function Dashboard() {
               </p>
             </div>
 
-            <div className="relative w-full h-[280px] shrink-0 mt-4">
+            <div className="relative w-full h-[280px] shrink-0 mt-4 touch-pan-y">
               <div className="absolute inset-0 overflow-hidden">
                 <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0}>
                   <ComposedChart
@@ -2183,7 +2248,7 @@ export default function Dashboard() {
 
             <div className="w-full mt-6 bg-slate-50/70 p-5 md:p-6 rounded-2xl border border-slate-100/80">
               <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                 Analisa Capaian
               </h4>
               <p className="text-sm text-slate-600 leading-relaxed font-medium mb-4 text-justify">
@@ -2209,7 +2274,7 @@ export default function Dashboard() {
       </div>
 
       {/* 3. Patients Safety Incident (IKP) Card */}
-      <div className="clay-surface p-6 lg:p-10 transition-all duration-300">
+      <div className="clay-surface p-6 lg:p-10">
         {/* Header IKP */}
         <div className="flex flex-col items-center justify-center text-center mb-8 pb-6 border-b border-gray-100">
           <h2 className="text-xl md:text-2xl font-black text-gray-800 tracking-tight leading-tight">
@@ -2312,7 +2377,7 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white/40 rounded-3xl p-2 md:p-4">
           {/* Chart representation (Comparative BarChart in compareMode, PieChart in normal mode) */}
-          <div className="lg:col-span-7 flex justify-center items-center h-80 md:h-[400px]">
+          <div className="lg:col-span-7 flex justify-center items-center h-80 md:h-[400px] touch-pan-y">
             {isCompareMode ? (
               <div
                 data-testid="ikp-comparison-chart"
@@ -2426,10 +2491,7 @@ export default function Dashboard() {
                       paddingAngle={6}
                       dataKey="value"
                       stroke="none"
-                      isAnimationActive={true}
-                      animationBegin={0}
-                      animationDuration={800}
-                      animationEasing="ease-out"
+                      isAnimationActive={false}
                       labelLine={false}
                       label={({
                         cx,
@@ -2454,9 +2516,6 @@ export default function Dashboard() {
                             dominantBaseline="central"
                             fontSize={12}
                             fontWeight={800}
-                            style={{
-                              textShadow: "0px 1px 3px rgba(0,0,0,0.4)",
-                            }}
                           >
                             {`${(percent * 100).toFixed(0)}%`}
                           </text>
@@ -2467,10 +2526,7 @@ export default function Dashboard() {
                         <Cell
                           key={`cell-${index}`}
                           fill={entry.color}
-                          className="hover:opacity-80 transition-opacity duration-300 outline-none"
-                          style={{
-                            filter: "drop-shadow(0px 8px 16px rgba(0,0,0,0.15)) inset 0px 4px 8px rgba(255,255,255,0.2)",
-                          }}
+                          className="outline-none"
                         />
                       ))}
                       <Label
@@ -2530,13 +2586,12 @@ export default function Dashboard() {
                       ]}
                       contentStyle={{
                         borderRadius: "16px",
-                        border: "none",
-                        boxShadow: "0 10px 40px -10px rgba(0,0,0,0.15)",
+                        border: "1px solid #e2e8f0",
+                        boxShadow: "0 8px 24px -6px rgba(15,23,42,0.14)",
                         fontWeight: "900",
                         fontSize: "13px",
                         padding: "10px 16px",
-                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                        backdropFilter: 'blur(8px)',
+                        backgroundColor: "#ffffff",
                       }}
                       itemStyle={{ color: "#0f172a", fontWeight: "900", marginTop: "4px" }}
                     />
@@ -2559,7 +2614,7 @@ export default function Dashboard() {
                 ? ikpComparisonSummary.items.map((item) => (
                     <div
                       key={item.name}
-                      className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-all duration-300"
+                      className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-colors duration-150"
                     >
                       <div className="flex items-center gap-3">
                         <div
@@ -2637,7 +2692,7 @@ export default function Dashboard() {
                     return (
                       <div
                         key={item.name}
-                        className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] transition-all duration-300"
+                        className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-colors duration-150"
                       >
                         <div className="flex items-center gap-3">
                           <div
@@ -2685,7 +2740,7 @@ export default function Dashboard() {
         {/* Automatic Analysis Section */}
         <div className="mt-8 bg-slate-50/70 p-5 md:p-6 rounded-2xl border border-slate-100/80">
           <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#10a37f] animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-[#10a37f]" />
             {isCompareMode
               ? `Analisa Perbandingan Insiden Keselamatan Pasien (${baseShortTag} vs ${currShortTag})`
               : "Analisa Data Insiden Keselamatan Pasien"}
@@ -2754,17 +2809,19 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <InteractiveDashboardModal
-        activeModal={activeModal}
-        setActiveModal={setActiveModal}
-        inmTableData={inmTableData}
-        allIndicatorsTableData={allIndicatorsTableData}
-        ikpDataRaw={ikpDataRaw}
-        indicatorProfiles={indicatorProfiles}
-        filteredDataMutu={filteredDataMutu}
-        dataMutuList={dataMutuList}
-        periodeText={periodeMode === "Bulanan" ? `Bulan ${selectedBulan} ${selectedTahun}` : periodeMode === "Triwulan" ? `${selectedTriwulan} ${selectedTahun}` : periodeMode === "Semester" ? `${selectedSemester} ${selectedTahun}` : `Tahun ${selectedTahun}`}
-      />
+      {activeModal !== null && (
+        <InteractiveDashboardModal
+          activeModal={activeModal}
+          setActiveModal={setActiveModal}
+          inmTableData={inmTableData}
+          allIndicatorsTableData={allIndicatorsTableData}
+          ikpDataRaw={ikpDataRaw}
+          indicatorProfiles={indicatorProfiles}
+          filteredDataMutu={filteredDataMutu}
+          dataMutuList={dataMutuList}
+          periodeText={periodeMode === "Bulanan" ? `Bulan ${selectedBulan} ${selectedTahun}` : periodeMode === "Triwulan" ? `${selectedTriwulan} ${selectedTahun}` : periodeMode === "Semester" ? `${selectedSemester} ${selectedTahun}` : `Tahun ${selectedTahun}`}
+        />
+      )}
     </div>
   );
 }

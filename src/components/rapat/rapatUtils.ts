@@ -162,9 +162,9 @@ export const SEED_RAPAT_RECORDS: RapatKoordinasiRecord[] = [
     tanggalSurat: "2026-04-11",
     kepadaYth: "Seluruh Tim PPI dan Komite Mutu",
     narasiUndangan:
-      "Sehubungan diperlukannya rapat koordinasi / pertemuan berkala Komite Mutu Rumah Sakit dengan Tim PPI, maka dengan ini kami mengundang Bapak/Ibu dalam rapat koordinasi yang akan dilaksanakan pada :",
+      "Sehubungan diperlukannya rapat koordinasi berkala Komite Mutu Rumah Sakit dengan Tim PPI, maka dengan ini kami mengundang Bapak/Ibu dalam rapat koordinasi yang akan dilaksanakan pada :",
     tanggalRapat: "2026-04-12",
-    tempatRapat: "Ruang Pertemuan Lantai 2",
+    tempatRapat: "Ruang Rapat Lantai 2",
     waktuRapat: "Pukul 11:00 WIB s.d Selesai",
     pengundangJabatan: "Ketua PPI UOBK RSUD Al-Mulk",
     pengundangKota: "Kota Sukabumi",
@@ -213,7 +213,7 @@ export const SEED_RAPAT_RECORDS: RapatKoordinasiRecord[] = [
     narasiUndangan:
       "Sehubungan diperlukannya evaluasi berkala capaian indikator mutu rumah sakit (INM, IMP-RS, IMP-Unit, SPM) dan pelaporan IKP serta manajemen risiko, maka dengan ini kami mengundang Bapak/Ibu dalam rapat evaluasi yang akan dilaksanakan pada :",
     tanggalRapat: "2026-07-10",
-    tempatRapat: "Aula Pertemuan Lantai 2 UOBK RSUD Al-Mulk",
+    tempatRapat: "Aula Rapat Lantai 2 UOBK RSUD Al-Mulk",
     waktuRapat: "Pukul 09:00 WIB s.d Selesai",
     pengundangJabatan: "Ketua Komite Mutu UOBK RSUD Al-Mulk",
     pengundangKota: "Kota Sukabumi",

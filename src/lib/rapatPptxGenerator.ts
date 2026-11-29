@@ -285,7 +285,7 @@ export async function generateRapatPptxBuffer(
       { text: "Direktur Rumah Sakit\n", options: { bold: true, fontSize: 9.5, color: COLORS.muted } },
       { text: `${deck.meta.direkturNama}\n`, options: { bold: true, fontSize: 10.5, color: COLORS.ink } },
       { text: `NIP. ${deck.meta.direkturNip}\n\n`, options: { fontSize: 9, color: COLORS.slate } },
-      { text: "Pimpinan Pertemuan\n", options: { bold: true, fontSize: 9.5, color: COLORS.muted } },
+      { text: "Pimpinan Rapat\n", options: { bold: true, fontSize: 9.5, color: COLORS.muted } },
       { text: `${deck.meta.pimpinanNama}\n\n`, options: { bold: true, fontSize: 10.5, color: COLORS.ink } },
       { text: "Notulis\n", options: { bold: true, fontSize: 9.5, color: COLORS.muted } },
       { text: deck.meta.notulisNama, options: { bold: true, fontSize: 10.5, color: COLORS.ink } },
