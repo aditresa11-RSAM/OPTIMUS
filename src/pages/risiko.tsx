@@ -860,7 +860,7 @@ CREATE POLICY "Public Access Manajemen Risiko" ON public.manajemen_risiko FOR AL
                               <button onClick={() => handleEdit(record)} className="p-1.5 text-emerald-500 hover:bg-emerald-50 rounded-lg tooltip" title="Edit">
                                 <Edit2 size={16} />
                               </button>
-                              <button onClick={() => { setRecordToDelete(record.id); setIsDeleteModalOpen(true); }} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg tooltip" title="Hapus">
+                              <button data-skip-global-delete-confirm="true" onClick={() => { setRecordToDelete(record.id); setIsDeleteModalOpen(true); }} className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg tooltip" title="Hapus">
                                 <Trash2 size={16} />
                               </button>
                             </div>
@@ -1462,8 +1462,8 @@ CREATE POLICY "Public Access Manajemen Risiko" ON public.manajemen_risiko FOR AL
               <h3 className="text-xl font-black text-slate-800 mb-2">Hapus Data?</h3>
               <p className="text-slate-500 mb-6 font-medium">Apakah Anda yakin ingin menghapus data risiko ini? Tindakan ini tidak dapat dibatalkan.</p>
               <div className="flex gap-3">
-                <button onClick={() => setIsDeleteModalOpen(false)} className="flex-1 py-3 rounded-xl border border-gray-200 text-slate-600 font-bold hover:bg-gray-50">Batal</button>
-                <button onClick={handleDeleteConfirm} className="flex-1 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 shadow-lg shadow-red-500/20">Hapus</button>
+                <button onClick={() => setIsDeleteModalOpen(false)} className="flex-1 py-3 rounded-xl border border-gray-200 text-slate-600 font-bold hover:bg-gray-50 cursor-pointer">Tidak</button>
+                <button onClick={handleDeleteConfirm} className="flex-1 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 shadow-lg shadow-red-500/20 cursor-pointer">Ya</button>
               </div>
             </motion.div>
           </div>

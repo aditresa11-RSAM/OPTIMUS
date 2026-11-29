@@ -199,8 +199,10 @@ export default function RiwayatIKP({ onEdit }: { onEdit?: (item: any) => void })
                       </button>
                       <div className="w-px h-4 bg-gray-200"></div>
                       <button 
+                        type="button"
+                        data-skip-global-delete-confirm="true"
                         onClick={() => setDeleteConfirm(item.id)}
-                        className="p-2 text-red-600 hover:text-white hover:bg-red-600 rounded-md transition-colors"
+                        className="p-2 text-red-600 hover:text-white hover:bg-red-600 rounded-md transition-colors cursor-pointer"
                         title="Hapus Laporan"
                       >
                          <Trash2 size={16} strokeWidth={2.5} />
@@ -229,9 +231,9 @@ export default function RiwayatIKP({ onEdit }: { onEdit?: (item: any) => void })
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-3">
               <button 
                 onClick={() => setDeleteConfirm(null)}
-                className="flex-1 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-sm rounded-xl hover:bg-slate-50 transition-colors"
+                className="flex-1 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-sm rounded-xl hover:bg-slate-50 transition-colors cursor-pointer"
               >
-                Batal
+                Tidak
               </button>
               <button 
                 onClick={handleDelete}

@@ -3,34 +3,34 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useStore } from "@/store/useStore";
 import {
-  SquaresFour,
-  ClipboardText,
-  NotePencil,
-  ChartBar,
-  FileText,
-  WarningDiamond,
-  ShieldCheck,
-  UsersFour,
-  CheckSquareOffset,
-  GearSix,
-  Hospital,
-  UserCircle,
-  SignOut,
-  CaretLeft,
-  CaretRight,
-} from "@phosphor-icons/react";
+  DashboardMinimalIcon,
+  ProfilIndikatorMinimalIcon,
+  InputDataMinimalIcon,
+  GrafikCapaianMinimalIcon,
+  LaporanMutuMinimalIcon,
+  IkpMinimalIcon,
+  RisikoMinimalIcon,
+  SurveiBudayaMinimalIcon,
+  SupervisiMutuMinimalIcon,
+  PengaturanMinimalIcon,
+  HospitalMinimalIcon,
+  UserMinimalIcon,
+  SignOutMinimalIcon,
+  CaretLeftMinimalIcon,
+  CaretRightMinimalIcon,
+} from "./SidebarIcons";
 
 const MENU_ITEMS = [
-  { name: "Dashboard", path: "/dashboard", icon: SquaresFour },
-  { name: "Profil Indikator", path: "/profil-indikator", icon: ClipboardText },
-  { name: "Input Data", path: "/input", icon: NotePencil },
-  { name: "Grafik Capaian", path: "/grafik", icon: ChartBar },
-  { name: "Laporan Mutu", path: "/laporan", icon: FileText },
-  { name: "Insiden Pasien (IKP)", path: "/ikp", icon: WarningDiamond },
-  { name: "Manajemen Risiko", path: "/risiko", icon: ShieldCheck },
-  { name: "Survei Budaya", path: "/survei", icon: UsersFour },
-  { name: "Supervisi Mutu", path: "/supervisi", icon: CheckSquareOffset },
-  { name: "Pengaturan", path: "/pengaturan", icon: GearSix },
+  { name: "Dashboard", path: "/dashboard", icon: DashboardMinimalIcon },
+  { name: "Profil Indikator", path: "/profil-indikator", icon: ProfilIndikatorMinimalIcon },
+  { name: "Input Data", path: "/input", icon: InputDataMinimalIcon },
+  { name: "Grafik Capaian", path: "/grafik", icon: GrafikCapaianMinimalIcon },
+  { name: "Laporan Mutu", path: "/laporan", icon: LaporanMutuMinimalIcon },
+  { name: "Insiden Pasien (IKP)", path: "/ikp", icon: IkpMinimalIcon },
+  { name: "Manajemen Risiko", path: "/risiko", icon: RisikoMinimalIcon },
+  { name: "Survei Budaya", path: "/survei", icon: SurveiBudayaMinimalIcon },
+  { name: "Supervisi Mutu", path: "/supervisi", icon: SupervisiMutuMinimalIcon },
+  { name: "Pengaturan", path: "/pengaturan", icon: PengaturanMinimalIcon },
 ] as const;
 
 const Sidebar = React.memo(function Sidebar() {
@@ -101,7 +101,7 @@ const Sidebar = React.memo(function Sidebar() {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <Hospital weight="duotone" className="text-[#10a37f] h-5 w-5" />
+                <HospitalMinimalIcon className="text-[#10a37f] h-5 w-5" />
               )}
             </div>
             {!sidebarMinimized && (
@@ -131,7 +131,7 @@ const Sidebar = React.memo(function Sidebar() {
                 onFocus={() => handlePrefetch(item.path)}
                 className={`group relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-[background-color,color,border-color,box-shadow] duration-150 ease-out select-none overflow-hidden ${
                   isActive
-                    ? "bg-white/[0.12] text-[#f3ed59] font-bold shadow-[0_4px_12px_rgba(0,30,15,0.22),0_1px_3px_rgba(0,0,0,0.12)] border border-white/15"
+                    ? "bg-white/[0.16] text-white font-bold shadow-[0_4px_12px_rgba(0,30,15,0.22),0_1px_3px_rgba(0,0,0,0.12)] border border-white/25"
                     : "text-white hover:text-white hover:bg-white/10 border border-transparent"
                 }`}
               >
@@ -144,16 +144,13 @@ const Sidebar = React.memo(function Sidebar() {
                   }`}
                 >
                   <Icon
-                    weight="duotone"
-                    className={`h-5 w-5 transition-colors duration-150 ${
-                      isActive
-                        ? "text-[#f3ed59] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
-                        : "text-white"
+                    className={`h-[20px] w-[20px] text-white transition-transform duration-150 ${
+                      isActive ? "drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]" : ""
                     }`}
                   />
                 </div>
                 {!sidebarMinimized && (
-                  <span className={isActive ? "text-[#f3ed59]" : "text-white"}>
+                  <span className="text-white">
                     {item.name}
                   </span>
                 )}
@@ -170,7 +167,7 @@ const Sidebar = React.memo(function Sidebar() {
         >
           <div className={`flex items-center ${sidebarMinimized ? "justify-center" : "gap-3"} w-full`}>
             <div className="h-10 w-10 rounded-[14px] bg-white/10 flex items-center justify-center border border-white/10 shadow-sm shrink-0">
-              <UserCircle weight="duotone" className="h-6 w-6 text-emerald-50" />
+              <UserMinimalIcon className="h-[22px] w-[22px] text-white" />
             </div>
             {!sidebarMinimized && (
               <div className="flex flex-col min-w-0 flex-1">
@@ -200,8 +197,8 @@ const Sidebar = React.memo(function Sidebar() {
                   }}
                   className="flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-white/10 hover:bg-white/20 active:scale-[0.98] border border-white/10 hover:border-white/20 text-white text-xs font-bold rounded-[14px] shadow-sm transition-[background-color,border-color,transform] duration-150 cursor-pointer select-none"
                 >
-                  <SignOut weight="duotone" className="h-4 w-4" style={{ color: "#f3ed59" }} />
-                  <span style={{ color: "#f3ed59" }}>Keluar</span>
+                  <SignOutMinimalIcon className="h-4 w-4 text-white" />
+                  <span className="text-white">Keluar</span>
                 </Link>
               </div>
             )}
@@ -212,7 +209,7 @@ const Sidebar = React.memo(function Sidebar() {
               className="flex items-center justify-center bg-white/10 hover:bg-white/20 active:scale-95 border border-white/10 hover:border-white/20 text-white rounded-[14px] transition-[background-color,border-color,transform] duration-150 w-10 h-10 shrink-0 cursor-pointer"
               title={sidebarMinimized ? "Perbesar Sidebar" : "Perkecil Sidebar"}
             >
-              {sidebarMinimized ? <CaretRight weight="bold" size={18} /> : <CaretLeft weight="bold" size={18} />}
+              {sidebarMinimized ? <CaretRightMinimalIcon size={18} /> : <CaretLeftMinimalIcon size={18} />}
             </button>
           </div>
         </div>
@@ -232,23 +229,20 @@ const Sidebar = React.memo(function Sidebar() {
                 onTouchStart={() => handlePrefetch(item.path)}
                 className={`group snap-center shrink-0 flex flex-col items-center justify-center min-w-[76px] px-2 py-2 rounded-xl transition-[background-color,color] duration-150 select-none ${
                   isActive
-                    ? "text-[#f3ed59] bg-white/[0.07] font-bold shadow-[0_3px_8px_rgba(0,30,15,0.3),0_1px_2px_rgba(0,0,0,0.15)] border border-white/10"
+                    ? "text-white bg-white/[0.15] font-bold shadow-[0_3px_8px_rgba(0,30,15,0.3),0_1px_2px_rgba(0,0,0,0.15)] border border-white/20"
                     : "text-white hover:bg-white/10 hover:text-white border border-transparent"
                 }`}
               >
                 <div className="flex items-center justify-center mb-1 transition-transform duration-150 group-hover:-translate-y-0.5">
                   <Icon
-                    weight="duotone"
-                    className={`h-5 w-5 ${
-                      isActive
-                        ? "text-[#f3ed59] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
-                        : "text-white"
+                    className={`h-5 w-5 text-white ${
+                      isActive ? "drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]" : ""
                     }`}
                   />
                 </div>
                 <span
-                  className={`text-[10px] text-center leading-tight ${
-                    isActive ? "font-bold text-[#f3ed59]" : "font-semibold text-white"
+                  className={`text-[10px] text-center leading-tight text-white ${
+                    isActive ? "font-bold" : "font-semibold"
                   }`}
                 >
                   {item.name}
@@ -269,7 +263,7 @@ const Sidebar = React.memo(function Sidebar() {
                 }}
                 className="flex items-center justify-center gap-1.5 w-full py-1.5 px-3.5 bg-white/10 hover:bg-white/20 border border-white/10 text-white text-[11px] font-bold rounded-[14px] shadow-sm cursor-pointer whitespace-nowrap select-none transition-colors duration-150"
               >
-                <SignOut weight="duotone" className="h-4 w-4" />
+                <SignOutMinimalIcon className="h-4 w-4 text-white" />
                 <span>Keluar</span>
               </Link>
             </div>

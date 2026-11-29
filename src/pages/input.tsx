@@ -1700,7 +1700,7 @@ export default function InputData() {
       return {
         key: "fornas_pasien",
         tableTitle: "Tabel Input Data Kepatuhan Penggunaan Formularium Nasional",
-        subtitle: "Observasi kesesuaian peresepan obat pasien terhadap Formularium Nasional (FORNAS)",
+        subtitle: "",
         yesHeader: "Obat Sesuai Fornas (Ya)",
         noHeader: "Obat Sesuai Fornas (Tidak)",
       };
@@ -2268,13 +2268,11 @@ export default function InputData() {
 
   const handleDeleteRoom = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (window.confirm("Apakah Anda yakin ingin menghapus unit ini?")) {
-      deleteUnit(id);
-      try {
-        await supabase.from("units").delete().eq("id", id);
-      } catch (err) {
-        console.warn("Supabase connection delay", err);
-      }
+    deleteUnit(id);
+    try {
+      await supabase.from("units").delete().eq("id", id);
+    } catch (err) {
+      console.warn("Supabase connection delay", err);
     }
   };
 
@@ -3398,20 +3396,6 @@ export default function InputData() {
   // Persentase Sampel Laboratorium Yang Tidak Diberi Pelabelan handlers
   const handleAddSampelLabRow = () =>
     setSampelLabGrid([...sampelLabGrid, createEmptySampelLabRow()]);
-  const handleAddNihilSampelLabRow = () =>
-    setSampelLabGrid([
-      ...sampelLabGrid,
-      {
-        ...createEmptySampelLabRow(),
-        unit_pengirim: "Semua Unit",
-        nama_pasien_rm: "Nihil (Semua Sampel Berlabel)",
-        jenis_spesimen: "Seluruh Spesimen",
-        label_ada: "Ya",
-        identitas_lengkap: "Ya",
-        status_sampel: "Diterima",
-        keterangan: "Nihil sampel tanpa label",
-      },
-    ]);
   const handleRemoveSampelLabRow = (id: string) =>
     setSampelLabGrid(sampelLabGrid.filter((r) => r.id !== id));
   const handleUpdateSampelLab = (
@@ -3931,9 +3915,11 @@ export default function InputData() {
     if (Array.isArray(n.ya_tidak_details) && n.ya_tidak_details.length > 0) setYaTidakGrid(n.ya_tidak_details);
 
     setTimeout(() => {
-      formSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
+      requestAnimationFrame(() => {
+        formSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       });
     }, 120);
   };
@@ -4034,9 +4020,11 @@ export default function InputData() {
     initializeFreshGridForProfile(profile, getDefaultInputDate());
 
     setTimeout(() => {
-      formSectionRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
+      requestAnimationFrame(() => {
+        formSectionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
       });
     }, 120);
   };
@@ -5421,7 +5409,7 @@ export default function InputData() {
           {activeUnitBlueprint && (
             <div
               ref={checklistRef}
-              className="bg-gradient-to-br from-[#f8fafc] via-white to-emerald-50/40 border border-emerald-200/80 rounded-[28px] p-5 md:p-7 space-y-5 shadow-[8px_8px_22px_rgba(160,175,195,0.22),-8px_-8px_22px_rgba(255,255,255,0.95)] animate-in slide-in-from-top-3 duration-300 scroll-mt-6"
+              className="bg-gradient-to-br from-[#f8fafc] via-white to-emerald-50/40 border border-emerald-200/80 rounded-[28px] p-5 md:p-7 space-y-5 shadow-[8px_8px_22px_rgba(160,175,195,0.22),-8px_-8px_22px_rgba(255,255,255,0.95)] animate-in slide-in-from-top-3 duration-300 scroll-mt-20 md:scroll-mt-[108px]"
             >
               <div
                 data-testid="unit-checklist-header"
@@ -5601,10 +5589,21 @@ export default function InputData() {
                       <select
                         value={watchIndikatorId || ""}
                         onChange={(e) => {
-                          setFormValue("indikator_id", e.target.value, {
+                          const nextId = e.target.value;
+                          setFormValue("indikator_id", nextId, {
                             shouldValidate: true,
                           });
                           setUploadedProofName("");
+                          if (nextId) {
+                            setTimeout(() => {
+                              requestAnimationFrame(() => {
+                                formSectionRef.current?.scrollIntoView({
+                                  behavior: "smooth",
+                                  block: "start",
+                                });
+                              });
+                            }, 120);
+                          }
                         }}
                         className={`w-full px-5 py-4 rounded-2xl border border-slate-200/90 focus:border-[#10a37f] outline-none transition-all font-bold bg-[#f8fafc] hover:bg-[#f1f5f9] cursor-pointer shadow-[inset_3px_3px_6px_rgba(160,175,195,0.32),inset_-3px_-3px_6px_rgba(255,255,255,0.95)] focus:shadow-[inset_4px_4px_8px_rgba(140,160,180,0.4),inset_-4px_-4px_8px_rgba(255,255,255,1)] text-sm ${
                           watchIndikatorId ? "text-slate-900" : "text-gray-400/80"
@@ -5690,7 +5689,7 @@ export default function InputData() {
 
           {/* B. Specialized Clinical Grid Forms */}
           {watchKategori !== "IKP" && selectedIndikatorProfile && (
-            <div ref={formSectionRef} className="space-y-6 scroll-mt-6">
+            <div ref={formSectionRef} className="space-y-6 scroll-mt-20 md:scroll-mt-[108px]">
               {/* Specialized Form For Visite Dokter (ID "7") */}
               {isVisiteDokter && (
                 <div className="bg-[#f8fafc] border border-white rounded-[28px] overflow-hidden shadow-[8px_8px_20px_rgba(160,175,195,0.2),-8px_-8px_20px_rgba(255,255,255,0.95)] animate-in fade-in">
@@ -5886,13 +5885,8 @@ export default function InputData() {
                               <td className="py-3 px-4 text-center">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    if (
-                                      window.confirm("Hapus data pasien ini?")
-                                    ) {
-                                      handleRemoveVisiteRow(row.id);
-                                    }
-                                  }}
+                                  title="Hapus Baris"
+                                  onClick={() => handleRemoveVisiteRow(row.id)}
                                   className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
                                 >
                                   <Trash2 size={15} />
@@ -5929,7 +5923,7 @@ export default function InputData() {
                       </button>
                     </div>
 
-                    <div className="p-0 overflow-x-auto">
+                    <div className="p-3 md:p-4 overflow-x-auto">
                       <table className="w-full text-left border-collapse min-w-[920px]">
                         <thead>
                           <tr className="bg-emerald-50/55 border-b border-emerald-100 text-emerald-950">
@@ -6150,6 +6144,7 @@ export default function InputData() {
                           <div className="flex justify-end items-center border-b border-slate-100 pb-3">
                             <button
                               type="button"
+                              data-skip-global-delete-confirm="true"
                               onClick={() => handleRemoveIdentifikasiRow(row.id)}
                               className="text-rose-400 hover:text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition-colors ml-2"
                               title="Hapus Form Observasi"
@@ -7055,12 +7050,6 @@ export default function InputData() {
                     </button>
                   </div>
 
-                  <div className="px-6 pt-4">
-                    <p className="text-xs font-semibold text-slate-500">
-                      Catat setiap item obat esensial yang mengalami kekosongan stok (atau ketik <strong>Nihil</strong> dengan jumlah kosong <strong>0</strong> bila seluruh obat esensial tersedia lengkap).
-                    </p>
-                  </div>
-
                   <div className="p-3 md:p-4 overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[980px]">
                       <thead>
@@ -7638,11 +7627,13 @@ export default function InputData() {
                     </button>
                   </div>
 
-                  <div className="px-6 pt-4">
-                    <p className="text-xs font-semibold text-slate-500">
-                      {yaTidakConfig.subtitle}
-                    </p>
-                  </div>
+                  {yaTidakConfig.subtitle && (
+                    <div className="px-6 pt-4">
+                      <p className="text-xs font-semibold text-slate-500">
+                        {yaTidakConfig.subtitle}
+                      </p>
+                    </div>
+                  )}
 
                   <div className="p-3 md:p-4 overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[900px]">
@@ -8957,12 +8948,6 @@ export default function InputData() {
                     </button>
                   </div>
 
-                  <div className="px-6 pt-4">
-                    <p className="text-xs font-semibold text-slate-500">
-                      {kematianConfig.subtitle}
-                    </p>
-                  </div>
-
                   <datalist id="ponek-dpjp-list">
                     {RSUD_DPJP_LIST.map((dok) => (
                       <option key={dok} value={dok} />
@@ -10225,41 +10210,11 @@ export default function InputData() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={handleAddNihilSampelLabRow}
-                        className="flex items-center gap-1.5 bg-emerald-50 text-emerald-900 hover:bg-white px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors border border-emerald-200"
-                      >
-                        <CheckCircle2 size={14} /> Nihil (Semua Berlabel)
-                      </button>
-                      <button
-                        type="button"
                         onClick={handleAddSampelLabRow}
                         className="flex items-center gap-1.5 bg-white text-emerald-800 hover:bg-emerald-50 px-3.5 py-1.5 rounded-xl text-xs font-black transition-colors"
                       >
                         Tambah Sampel
                       </button>
-                    </div>
-                  </div>
-
-                  <div className="px-6 pt-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <p className="text-xs font-semibold text-slate-500">
-                      Audit penerimaan spesimen harian/bulanan. Sampel dengan label tidak ada / identitas tidak lengkap otomatis terhitung sebagai numerator (&ldquo;Sampel Tidak Diberi Pelabelan&rdquo;).
-                    </p>
-                    <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2 shrink-0 shadow-2xs">
-                      <label className="text-[11px] font-extrabold text-slate-700 whitespace-nowrap">
-                        Total Sampel Diterima (Opsional):
-                      </label>
-                      <input
-                        type="number"
-                        min={sampelLabGrid.length || 1}
-                        placeholder={String(sampelLabGrid.length || 1)}
-                        value={sampelLabTotalDenom}
-                        onChange={(e) =>
-                          setSampelLabTotalDenom(
-                            e.target.value === "" ? "" : Number(e.target.value),
-                          )
-                        }
-                        className="w-24 text-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-black text-slate-900 outline-none focus:border-emerald-500"
-                      />
                     </div>
                   </div>
 
@@ -10328,7 +10283,7 @@ export default function InputData() {
                               colSpan={10}
                               className="py-12 text-center text-gray-400 text-xs italic font-semibold border-b border-emerald-50 bg-[#fafdfc]"
                             >
-                              Belum ada data sampel laboratorium. Klik &quot;Tambah Sampel&quot; atau &quot;Nihil (Semua Berlabel)&quot; untuk memulai.
+                              Belum ada data sampel laboratorium. Klik &quot;Tambah Sampel&quot; untuk memulai.
                             </td>
                           </tr>
                         ) : (
@@ -11966,42 +11921,51 @@ export default function InputData() {
             </div>
           )}
 
-          {/* BUTTON SAVE SUBMISSION (Only shown after a room/unit is selected) */}
+          {/* FLOATING SAVE SUBMISSION BUTTON (Pinned bottom-right with gentle jelly motion) */}
           {selectedUnit && (
-            <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
-              {successMsg && (
-                <div
-                  data-testid="inline-save-success"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold animate-in fade-in duration-300"
-                >
-                  <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                  <span>
-                    Data tersimpan! Tabel &amp; rekap data tetap tampil di halaman ini.
-                  </span>
-                </div>
-              )}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className={`w-full md:w-auto px-12 py-4 rounded-2xl font-bold text-white transition-all transform hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 cursor-pointer ${
-                  watchKategori === "IKP"
-                    ? "bg-red-600 hover:bg-red-700 shadow-[4px_4px_14px_rgba(220,38,38,0.35),-4px_-4px_14px_rgba(255,255,255,0.85)] active:shadow-[inset_2px_2px_6px_rgba(0,0,0,0.3)]"
-                    : "bg-emerald-600 hover:bg-emerald-700 shadow-[4px_4px_14px_rgba(16,163,127,0.35),-4px_-4px_14px_rgba(255,255,255,0.85)] active:shadow-[inset_2px_2px_6px_rgba(0,0,0,0.25)]"
-                }`}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Zap className="animate-spin text-white" size={18} />{" "}
-                    Menyimpan...
-                  </>
-                ) : (
-                  <>
-                    <Save size={18} />{" "}
-                    {activeSavedEntryId ? "Perbarui & Simpan Data" : "Simpan Data"}
-                  </>
+            <>
+              <div className="h-20 md:h-24" aria-hidden="true" />
+              <div className="fixed bottom-24 right-4 md:bottom-7 md:right-7 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
+                {successMsg && (
+                  <div
+                    data-testid="inline-save-success"
+                    className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold shadow-lg animate-in fade-in duration-300"
+                  >
+                    <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                    <span>
+                      Data tersimpan! Tabel &amp; rekap data tetap tampil di halaman ini.
+                    </span>
+                  </div>
                 )}
-              </button>
-            </div>
+                <div
+                  data-testid="floating-save-motion-wrapper"
+                  className="pointer-events-auto animate-save-float"
+                >
+                  <button
+                    type="submit"
+                    data-testid="floating-save-btn"
+                    disabled={isSubmitting}
+                    className={`btn-jelly-hover px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl font-extrabold text-sm text-white disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 cursor-pointer border border-white/25 ${
+                      watchKategori === "IKP"
+                        ? "bg-red-600 hover:bg-red-700 shadow-[0_12px_28px_rgba(220,38,38,0.38),0_4px_10px_rgba(15,23,42,0.16)]"
+                        : "bg-[#10a37f] hover:bg-[#0e8f6e] shadow-[0_12px_28px_rgba(16,163,127,0.38),0_4px_10px_rgba(15,23,42,0.16)]"
+                    }`}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Zap className="animate-spin text-white" size={18} />{" "}
+                        Menyimpan...
+                      </>
+                    ) : (
+                      <>
+                        <Save size={18} />{" "}
+                        {activeSavedEntryId ? "Perbarui & Simpan Data" : "Simpan Data"}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </>
           )}
         </form>
       </div>
@@ -12127,20 +12091,20 @@ export default function InputData() {
               </div>
             </div>
 
-            <div className="p-4 md:p-6 bg-slate-50 flex justify-end gap-3 border-t border-slate-100">
+            <div className="p-4 md:p-6 bg-slate-50 grid grid-cols-2 gap-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeleteIdentifikasiId(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-550 hover:bg-slate-100 transition-colors"
+                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                Batal
+                Tidak
               </button>
               <button
                 type="button"
                 onClick={handleConfirmRemoveIdentifikasi}
-                className="px-5 py-2 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white transition-colors shadow-md shadow-rose-500/20"
+                className="w-full px-5 py-2.5 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white transition-colors shadow-md shadow-rose-500/20 cursor-pointer"
               >
-                Ya, Hapus Data
+                Ya
               </button>
             </div>
           </div>

@@ -104,11 +104,28 @@ td > input[type="date"] {
   text-align: center;
 }
 
-/* Mutu Input Tables: center-align all table content across every mutu form,
-   EXCEPT patient-name column content which stays cleanly left-aligned. */
+/* Mutu Input Tables: uniform crisp grid borders (matching Emergency Respon Time reference),
+   and center-align all table content across every mutu form EXCEPT patient-name column. */
+.mutu-input-tables table {
+  border-collapse: collapse !important;
+  border: 1px solid #cbd5e1 !important;
+  background-color: #ffffff;
+}
+
+.mutu-input-tables table thead:not([class*="bg-[#10a37f]"]) tr {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
 .mutu-input-tables table th,
 .mutu-input-tables table td {
   text-align: center;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 0 !important;
+}
+
+.mutu-input-tables table thead[class*="bg-[#10a37f]"] th {
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
 }
 
 .mutu-input-tables table td input[type="text"],
@@ -231,6 +248,71 @@ td > input[type="date"] {
   -webkit-backface-visibility: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Slow, soothing ambient floating motion for the Input Data Save button */
+@keyframes saveFloat {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+.animate-save-float {
+  animation: saveFloat 3.8s ease-in-out infinite;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-save-float {
+    animation: none;
+  }
+}
+
+/* Gentle, unhurried Jelly touch/hover animation for primary floating Save button */
+@keyframes jellyGentle {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  26% {
+    transform: scale3d(1.08, 0.92, 1);
+  }
+  48% {
+    transform: scale3d(0.95, 1.05, 1);
+  }
+  68% {
+    transform: scale3d(1.03, 0.97, 1);
+  }
+  84% {
+    transform: scale3d(0.99, 1.01, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.btn-jelly-hover {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.35s ease,
+    background-color 0.25s ease;
+}
+
+.btn-jelly-hover:hover:not(:disabled),
+.btn-jelly-hover:focus-visible:not(:disabled) {
+  animation: jellyGentle 0.9s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.btn-jelly-hover:active:not(:disabled) {
+  transform: scale3d(0.96, 1.04, 1);
+  transition-duration: 0.16s;
 }
 
 /* =========================================================

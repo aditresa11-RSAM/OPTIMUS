@@ -213,7 +213,6 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
   };
 
   const handleDeleteUnit = async (id: string, name: string) => {
-    if (!window.confirm(`Hapus ruangan ${name}?`)) return;
     deleteUnit(id);
     if (unit === name) setUnit('');
     try {

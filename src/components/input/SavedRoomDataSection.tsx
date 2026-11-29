@@ -63,20 +63,20 @@ export default function SavedRoomDataSection({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+      <div className="p-3 md:p-4 overflow-x-auto">
+        <table className="w-full text-left border-collapse border border-slate-300 bg-white">
           <thead>
-            <tr className="bg-slate-50/90 border-b border-slate-100 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-              <th className="py-3 px-4 w-10 text-center">No</th>
-              <th className="py-3 px-4">Indikator Mutu</th>
-              <th className="py-3 px-4 whitespace-nowrap">Tanggal</th>
-              <th className="py-3 px-4 text-center whitespace-nowrap">Num / Den</th>
-              <th className="py-3 px-4 text-center whitespace-nowrap">Capaian</th>
-              <th className="py-3 px-4 text-center whitespace-nowrap">Rincian</th>
-              <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+            <tr className="bg-slate-100 border-b border-slate-300 text-[11px] font-extrabold text-slate-800 uppercase tracking-wider">
+              <th className="py-3 px-4 w-10 text-center border border-slate-300">No</th>
+              <th className="py-3 px-4 border border-slate-300">Indikator Mutu</th>
+              <th className="py-3 px-4 whitespace-nowrap text-center border border-slate-300">Tanggal</th>
+              <th className="py-3 px-4 text-center whitespace-nowrap border border-slate-300">Num / Den</th>
+              <th className="py-3 px-4 text-center whitespace-nowrap border border-slate-300">Capaian</th>
+              <th className="py-3 px-4 text-center whitespace-nowrap border border-slate-300">Rincian</th>
+              <th className="py-3 px-4 text-center whitespace-nowrap border border-slate-300">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-xs">
+          <tbody className="text-xs">
             {entries.map((entry, idx) => {
               const isCurrentlyOpen =
                 (activeEditingId && activeEditingId === entry.id) ||
@@ -101,10 +101,10 @@ export default function SavedRoomDataSection({
                       : "hover:bg-slate-50/70"
                   }`}
                 >
-                  <td className="py-3.5 px-4 text-center font-bold text-slate-500 tabular-nums">
+                  <td className="py-3.5 px-4 text-center font-bold text-slate-500 tabular-nums border border-slate-300">
                     {idx + 1}
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-3.5 px-4 border border-slate-300">
                     <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
                       <span
                         className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black border ${badgeColor}`}
@@ -121,13 +121,13 @@ export default function SavedRoomDataSection({
                       {entry.indikator_name}
                     </p>
                   </td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-600 whitespace-nowrap tabular-nums">
+                  <td className="py-3.5 px-4 text-center font-semibold text-slate-600 whitespace-nowrap tabular-nums border border-slate-300">
                     {formatIndonesianDate(entry.tanggal)}
                   </td>
-                  <td className="py-3.5 px-4 text-center font-extrabold text-slate-700 whitespace-nowrap tabular-nums">
+                  <td className="py-3.5 px-4 text-center font-extrabold text-slate-700 whitespace-nowrap tabular-nums border border-slate-300">
                     {entry.numerator} / {entry.denominator}
                   </td>
-                  <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-center whitespace-nowrap border border-slate-300">
                     <span
                       className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold tabular-nums ${
                         entry.status === "Tercapai"
@@ -140,10 +140,10 @@ export default function SavedRoomDataSection({
                       {entry.capaian}%
                     </span>
                   </td>
-                  <td className="py-3.5 px-4 text-center font-semibold text-slate-500 whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-center font-semibold text-slate-500 whitespace-nowrap border border-slate-300">
                     {entry.rowCount > 0 ? `${entry.rowCount} baris` : "Ringkasan"}
                   </td>
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                  <td className="py-3.5 px-4 text-center whitespace-nowrap border border-slate-300">
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"

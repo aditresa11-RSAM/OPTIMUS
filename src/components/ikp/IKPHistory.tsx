@@ -201,7 +201,7 @@ export default function IKPHistory({ dataList, onEdit }: any) {
                        <button onClick={() => setViewData(item)} className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-colors tooltip flex-1 md:flex-none justify-center flex" title="Lihat Laporan">
                          <Eye size={16} strokeWidth={2.5} />
                        </button>
-                       <button onClick={() => setDeleteId(item.id)} className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-colors tooltip flex-1 md:flex-none justify-center flex" title="Hapus">
+                       <button data-skip-global-delete-confirm="true" onClick={() => setDeleteId(item.id)} className="p-2 bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white rounded-lg transition-colors tooltip flex-1 md:flex-none justify-center flex" title="Hapus">
                          <Trash size={16} strokeWidth={2.5} />
                        </button>
                     </div>

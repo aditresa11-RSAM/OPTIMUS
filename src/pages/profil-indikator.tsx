@@ -1069,6 +1069,7 @@ export default function ProfilIndikator() {
                                   </button>
                                   <button 
                                     id={`hapus-${item.id}`}
+                                    data-skip-global-delete-confirm="true"
                                     onClick={() => confirmDelete(item.id)}
                                     className="flex items-center justify-center p-2 h-9 w-9 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-all cursor-pointer border border-transparent hover:border-rose-100 shrink-0 shadow-sm"
                                     title="Hapus Profil"
@@ -1882,13 +1883,13 @@ export default function ProfilIndikator() {
                       onClick={closeDeleteModal}
                       className="flex-1 py-3 border border-gray-200 hover:bg-gray-50 text-gray-600 hover:text-gray-800 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
                     >
-                      Batal
+                      Tidak
                     </button>
                     <button 
                       onClick={handleDeleteExecute}
-                      className="flex-1 py-3 bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-700 text-xs font-black rounded-xl border border-red-100 transition-all cursor-pointer"
+                      className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-md shadow-rose-500/20 transition-all cursor-pointer"
                     >
-                      Konfirmasi Hapus
+                      Ya, Hapus
                     </button>
                   </div>
                 </>

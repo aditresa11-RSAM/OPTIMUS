@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Head from "next/head";
 import Layout from "@/components/Layout";
 import GlobalFastDatePicker from "@/components/GlobalFastDatePicker";
+import GlobalDeleteConfirmModal from "@/components/GlobalDeleteConfirmModal";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "@/store/useStore";
 import { useRoleStore } from "@/store/useRoleStore";
@@ -243,6 +244,7 @@ export default function App({ Component, pageProps, router }: AppProps) {
       </Head>
       <GlobalInitializer />
       <GlobalFastDatePicker />
+      <GlobalDeleteConfirmModal />
       <Layout router={router}>
         <Component {...pageProps} />
       </Layout>
