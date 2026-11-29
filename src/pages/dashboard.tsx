@@ -1405,7 +1405,7 @@ export default function Dashboard() {
         <div
           role="button"
           tabIndex={0}
-          aria-label="Total Indikator Aktif"
+          aria-label="Total Indikator"
           onClick={() => setActiveModal("ALL")}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -1430,7 +1430,7 @@ export default function Dashboard() {
 
             <div className="mt-2 sm:mt-2.5 xl:mt-3.5">
               <p className="text-[10px] sm:text-[10.5px] md:text-[10px] lg:text-[10.5px] xl:text-[12px] 2xl:text-[13px] font-extrabold text-slate-500 uppercase tracking-tight whitespace-nowrap overflow-hidden text-ellipsis leading-tight mb-0.5">
-                Total Indikator Aktif
+                Total Indikator
               </p>
               <h3 className="text-[24px] sm:text-[28px] lg:text-[32px] xl:text-[38px] 2xl:text-[44px] font-black text-slate-800 leading-none mt-1 sm:mt-1.5 md:mt-2 mb-1.5 md:mb-2 tracking-tight tabular-nums">
                 {indicatorProfiles.length}

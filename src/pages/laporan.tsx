@@ -571,7 +571,7 @@ export default function Laporan() {
             <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
               <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
-                PUSAT LAPORAN MUTU
+                LAPORAN MUTU TERINTEGRASI
               </h1>
               <p className="text-xs sm:text-[13px] md:text-sm font-bold text-slate-800 leading-snug pt-0.5">
                 Dokumentasi Resmi, Evaluasi Capaian, dan Analisis Mutu Rumah Sakit
