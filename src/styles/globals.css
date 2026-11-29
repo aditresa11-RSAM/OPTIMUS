@@ -15,6 +15,23 @@
   font-family: "Poppins", "Inter", sans-serif !important;
 }
 
+/* Default 90% screen scale across all menus for a cleaner, more spacious layout */
+@media screen {
+  html {
+    zoom: 0.9;
+  }
+
+  .min-h-screen {
+    min-height: calc(100vh / 0.9);
+  }
+}
+
+@media print {
+  html {
+    zoom: 1 !important;
+  }
+}
+
 @layer utilities {
   .scrollbar-hide {
     -ms-overflow-style: none;

@@ -116,7 +116,7 @@ export default function Layout({ children, router }: LayoutProps) {
 
         {/* Primary Page views main insertion wrapper */}
         <main className="flex-1 w-full px-3 sm:px-4 md:px-5 lg:px-6 pt-20 md:pt-[104px] pb-10">
-          <div className="w-full max-w-[1680px] mx-auto">{children}</div>
+          <div className="w-full max-w-[1920px] mx-auto">{children}</div>
         </main>
       </div>
     </div>

@@ -267,12 +267,15 @@ export default function OfficialMutuReport({
   const getFitZoomForCurrentWidth = useCallback(
     (mode: ReportPageLayoutMode, fullscreenOverride?: boolean) => {
       const fs = fullscreenOverride ?? isFullscreen;
+      const rootWidth =
+        typeof document !== "undefined" && document.documentElement?.clientWidth
+          ? document.documentElement.clientWidth
+          : typeof window !== "undefined"
+            ? window.innerWidth
+            : 1440;
       const width = fs
-        ? typeof window !== "undefined"
-          ? window.innerWidth
-          : 1440
-        : viewerRef.current?.clientWidth ||
-          (typeof window !== "undefined" ? Math.min(window.innerWidth - 280, 1240) : 1120);
+        ? rootWidth
+        : viewerRef.current?.clientWidth || Math.min(rootWidth - 280, 1240);
       return computeFitReportZoom(width, mode);
     },
     [isFullscreen],
