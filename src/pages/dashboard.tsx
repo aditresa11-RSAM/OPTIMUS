@@ -181,6 +181,16 @@ export default function Dashboard() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState("");
 
+  const handleSelectMutuCategory = (
+    cat: "INM" | "IMP-RS" | "IMP-Unit" | "SPM",
+  ) => {
+    setTableCategory(cat);
+    setChartCategory(cat);
+    setSelectedIndikatorId("");
+    setDropdownSearch("");
+    setIsDropdownOpen(false);
+  };
+
   // Filter Period State (deterministic SSR initial values, synced to local clock on mount)
   const [periodeMode, setPeriodeMode] = useState("Bulanan");
   const [currentYear, setCurrentYear] = useState(2026);
@@ -1479,7 +1489,7 @@ export default function Dashboard() {
                 role="tab"
                 aria-selected={tableCategory === cat}
                 data-testid={`table-category-tab-${cat}`}
-                onClick={() => setTableCategory(cat)}
+                onClick={() => handleSelectMutuCategory(cat)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                   tableCategory === cat
                     ? "bg-[#10a37f] text-white shadow-xs"
@@ -1762,12 +1772,8 @@ export default function Dashboard() {
                 <button
                   key={cat}
                   type="button"
-                  onClick={() => {
-                    setChartCategory(cat);
-                    setSelectedIndikatorId("");
-                    setDropdownSearch("");
-                    setIsDropdownOpen(false);
-                  }}
+                  data-testid={`chart-category-tab-${cat}`}
+                  onClick={() => handleSelectMutuCategory(cat)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
                     chartCategory === cat
                       ? "bg-[#10a37f] text-white shadow-xs"
