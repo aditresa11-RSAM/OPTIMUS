@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Head from "next/head";
 import {
   Plus,
@@ -16,9 +16,27 @@ import {
   Building2,
   Clock,
   MapPin,
+  Presentation,
 } from "lucide-react";
 import { useStore } from "@/store/useStore";
+import { supabase } from "@/lib/supabase";
+import {
+  adaptMasterProfileFromDb,
+  mapDbInputsToMutuPayloads,
+} from "@/lib/mutuSync";
+import {
+  buildPeriodMeta,
+  buildOfficialReportModel,
+} from "@/components/laporan/laporanAggregation";
+import {
+  DEFAULT_RAWAT_INAP_STATS,
+  RawatInapStatItem,
+} from "@/components/laporan/RiskRegisterDefaults";
 import OfficialRapatDocument from "@/components/rapat/OfficialRapatDocument";
+import RapatPresentationDeck, {
+  RapatPresentationPeriodFilter,
+} from "@/components/rapat/RapatPresentationDeck";
+import { buildRapatPresentationDeck } from "@/components/rapat/rapatPresentationBuilder";
 import {
   RapatKoordinasiRecord,
   RapatAttendeeItem,
@@ -96,11 +114,42 @@ function createBlankRapatRecord(): RapatKoordinasiRecord {
 
 export default function RapatKoordinasiPage() {
   const dataMutuList = useStore((state) => state.dataMutuList);
+  const setDataMutuList = useStore((state) => state.setDataMutuList);
+  const indicatorProfiles = useStore((state) => state.indicatorProfiles);
+  const setIndicatorProfiles = useStore((state) => state.setIndicatorProfiles);
+
   const [records, setRecords] = useState<RapatKoordinasiRecord[]>(SEED_RAPAT_RECORDS);
   const [selectedId, setSelectedId] = useState<string>(SEED_RAPAT_RECORDS[0].id);
+  const [outputMode, setOutputMode] = useState<"f4" | "pptx">("f4");
   const [showFormModal, setShowFormModal] = useState<boolean>(false);
   const [editingDraft, setEditingDraft] = useState<RapatKoordinasiRecord | null>(null);
   const [saveToast, setSaveToast] = useState<string>("");
+
+  // Period filter for PowerPoint presentation (synced with all OPTIMUS mutu inputs)
+  const [periodFilter, setPeriodFilter] = useState<RapatPresentationPeriodFilter>(() => {
+    const now = new Date();
+    const q = Math.floor(now.getMonth() / 3) + 1;
+    return {
+      periode: "Triwulan",
+      bulan: String(now.getMonth()),
+      triwulan: String(q),
+      semester: q <= 2 ? "1" : "2",
+      tahun: String(now.getFullYear()),
+    };
+  });
+
+  const hasUserChangedPeriodRef = useRef<boolean>(false);
+  const handleChangePeriodFilter = (next: RapatPresentationPeriodFilter) => {
+    hasUserChangedPeriodRef.current = true;
+    setPeriodFilter(next);
+  };
+
+  const [liveRiskRecords, setLiveRiskRecords] = useState<Record<string, unknown>[]>([]);
+  const [surveiBudayaRows, setSurveiBudayaRows] = useState<Record<string, unknown>[]>([]);
+  const [rawatInapStats, setRawatInapStats] = useState<RawatInapStatItem[]>(
+    DEFAULT_RAWAT_INAP_STATS,
+  );
+  const [isSyncingMutu, setIsSyncingMutu] = useState<boolean>(false);
 
   // Load saved records from localStorage
   useEffect(() => {
@@ -132,6 +181,119 @@ export default function RapatKoordinasiPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // Load live mutu inputs, profiles, risk register, and safety culture from Supabase
+  useEffect(() => {
+    let active = true;
+    const syncMutuData = async () => {
+      try {
+        setIsSyncingMutu(true);
+        const [profRes, inpRes, riskRes, survRes] = await Promise.all([
+          supabase.from("master_indikator").select("*").order("created_at", { ascending: true }),
+          supabase.from("indicator_inputs").select("*").order("created_at", { ascending: true }),
+          supabase.from("manajemen_risiko").select("*"),
+          supabase.from("survei_budaya").select("*"),
+        ]);
+
+        if (!active) return;
+
+        let activeProfiles = useStore.getState().indicatorProfiles;
+        if (Array.isArray(profRes.data) && profRes.data.length > 0) {
+          activeProfiles = profRes.data.map(adaptMasterProfileFromDb);
+          setIndicatorProfiles(activeProfiles);
+        }
+
+        if (Array.isArray(inpRes.data)) {
+          const mapped = mapDbInputsToMutuPayloads(inpRes.data, activeProfiles);
+          setDataMutuList(mapped);
+
+          // If user has not manually chosen a period yet and current quarter has no inputs,
+          // default once to the latest quarter that actually has inputted quality data.
+          if (!hasUserChangedPeriodRef.current && mapped.length > 0) {
+            const validDates = mapped
+              .map((m) => String(m.tanggal || "").slice(0, 10))
+              .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+              .sort();
+            const latestIso = validDates[validDates.length - 1];
+            if (latestIso) {
+              const yr = Number(latestIso.slice(0, 4));
+              const mo = Number(latestIso.slice(5, 7)) - 1;
+              const latestQ = Math.floor(mo / 3) + 1;
+              setPeriodFilter((prev) => {
+                if (hasUserChangedPeriodRef.current) return prev;
+                const prevYr = Number(prev.tahun);
+                const prevQ = Number(prev.triwulan);
+                const hasDataInPrevQ = validDates.some((d) => {
+                  const dy = Number(d.slice(0, 4));
+                  const dq = Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1;
+                  return dy === prevYr && dq === prevQ;
+                });
+                if (hasDataInPrevQ) return prev;
+                return {
+                  ...prev,
+                  periode: "Triwulan",
+                  bulan: String(mo),
+                  triwulan: String(latestQ),
+                  semester: latestQ <= 2 ? "1" : "2",
+                  tahun: String(yr),
+                };
+              });
+            }
+          }
+        }
+
+        if (Array.isArray(riskRes.data)) {
+          setLiveRiskRecords(riskRes.data as Record<string, unknown>[]);
+        }
+        if (Array.isArray(survRes.data)) {
+          setSurveiBudayaRows(survRes.data as Record<string, unknown>[]);
+        }
+      } catch (err) {
+        console.warn("Failed syncing mutu data for rapat presentation:", err);
+      } finally {
+        if (active) setIsSyncingMutu(false);
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void syncMutuData();
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [setDataMutuList, setIndicatorProfiles]);
+
+  const periodMeta = useMemo(
+    () => buildPeriodMeta(periodFilter),
+    [periodFilter],
+  );
+
+  // Load period-specific Rawat Inap efficiency stats if saved in settings
+  useEffect(() => {
+    let active = true;
+    const fetchRanap = async () => {
+      try {
+        const ranapRes = await supabase
+          .from("settings")
+          .select("*")
+          .eq("key", `rawat_inap_stats_${periodMeta.periodKey}`);
+        if (!active) return;
+        if (Array.isArray(ranapRes.data) && ranapRes.data[0]?.value) {
+          setRawatInapStats(JSON.parse(ranapRes.data[0].value));
+        } else {
+          setRawatInapStats(DEFAULT_RAWAT_INAP_STATS);
+        }
+      } catch {
+        if (active) setRawatInapStats(DEFAULT_RAWAT_INAP_STATS);
+      }
+    };
+    void fetchRanap();
+    return () => {
+      active = false;
+    };
+  }, [periodMeta.periodKey]);
+
   const persistRecords = (nextRecords: RapatKoordinasiRecord[]) => {
     setRecords(nextRecords);
     try {
@@ -144,6 +306,36 @@ export default function RapatKoordinasiPage() {
   const activeRecord = useMemo(
     () => records.find((r) => r.id === selectedId) || records[0] || SEED_RAPAT_RECORDS[0],
     [records, selectedId],
+  );
+
+  const reportModel = useMemo(
+    () =>
+      buildOfficialReportModel({
+        period: periodMeta,
+        dataMutuList,
+        indicatorProfiles,
+        rawatInapStats,
+        liveRiskRecords,
+        surveiBudayaRows,
+        aiNarratives: {},
+      }),
+    [
+      periodMeta,
+      dataMutuList,
+      indicatorProfiles,
+      rawatInapStats,
+      liveRiskRecords,
+      surveiBudayaRows,
+    ],
+  );
+
+  const presentationDeck = useMemo(
+    () =>
+      buildRapatPresentationDeck({
+        reportModel,
+        rapatRecord: activeRecord,
+      }),
+    [reportModel, activeRecord],
   );
 
   const handleOpenNewForm = () => {
@@ -396,10 +588,28 @@ export default function RapatKoordinasiPage() {
                           type="button"
                           onClick={() => {
                             setSelectedId(rec.id);
-                            window.setTimeout(() => window.print(), 60);
+                            setOutputMode("pptx");
+                          }}
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            isSelected && outputMode === "pptx"
+                              ? "bg-[#10a37f] text-white"
+                              : "bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700"
+                          }`}
+                          title="Buka Presentasi PowerPoint (PPTX)"
+                          aria-label={`Buka Presentasi PowerPoint untuk ${rec.judulRapat}`}
+                        >
+                          <Presentation size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedId(rec.id);
+                            setOutputMode("f4");
+                            window.setTimeout(() => window.print(), 80);
                           }}
                           className="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition-colors cursor-pointer"
                           title="Cetak / Simpan PDF (F4)"
+                          aria-label={`Cetak Berkas F4 untuk ${rec.judulRapat}`}
                         >
                           <Printer size={14} />
                         </button>
@@ -425,11 +635,65 @@ export default function RapatKoordinasiPage() {
         </div>
       </div>
 
-      {/* OFFICIAL 5-PAGE F4 ACCREDITATION DOCUMENT PREVIEW & PRINT DESK */}
-      <OfficialRapatDocument
-        record={activeRecord}
-        onUpdatePhoto={handleUpdateActivePhoto}
-      />
+      {/* OUTPUT FORMAT SWITCHER: OFFICIAL F4 DOCUMENT vs POWERPOINT PRESENTATION */}
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 p-2.5 drop-shadow-card">
+        <div
+          role="tablist"
+          aria-label="Pilih Format Output Rapat"
+          className="inline-flex flex-wrap items-center gap-1.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={outputMode === "f4"}
+            data-testid="rapat-tab-f4"
+            onClick={() => setOutputMode("f4")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+              outputMode === "f4"
+                ? "bg-[#10a37f] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            <FileText size={15} />
+            Berkas Resmi F4 (UMAN &amp; Notulen)
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={outputMode === "pptx"}
+            data-testid="rapat-tab-pptx"
+            onClick={() => setOutputMode("pptx")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
+              outputMode === "pptx"
+                ? "bg-[#10a37f] text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            }`}
+          >
+            <Presentation size={15} />
+            Presentasi PowerPoint (PPTX)
+          </button>
+        </div>
+
+        <p className="text-[11px] font-semibold text-slate-500 px-2 truncate">
+          Rapat Aktif: <span className="text-slate-800 font-bold">{activeRecord.judulRapat}</span>
+        </p>
+      </div>
+
+      {/* OUTPUT VIEWPORT */}
+      {outputMode === "f4" ? (
+        <OfficialRapatDocument
+          record={activeRecord}
+          onUpdatePhoto={handleUpdateActivePhoto}
+        />
+      ) : (
+        <RapatPresentationDeck
+          deck={presentationDeck}
+          periodFilter={periodFilter}
+          onChangePeriodFilter={handleChangePeriodFilter}
+          isSyncingData={isSyncingMutu}
+        />
+      )}
 
       {/* MODAL FORM INPUT / EDIT RAPAT & NOTULENSI */}
       {showFormModal && editingDraft && (

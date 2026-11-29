@@ -1069,7 +1069,7 @@ export function buildOfficialReportModel(params: {
     rawatInapStats,
     liveRiskRecords,
     surveiBudayaRows,
-    aiNarratives,
+    aiNarratives = {},
   } = params;
 
   const aiPromptItems: AiNarrativeItemInput[] = [];
