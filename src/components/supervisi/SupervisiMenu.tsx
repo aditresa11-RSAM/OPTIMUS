@@ -57,7 +57,7 @@ export default function SupervisiMenu({ onSelect, onViewDashboard }: SupervisiMe
         </div>
         <button
           onClick={onViewDashboard}
-          className="shrink-0 flex items-center justify-center gap-2 px-5 py-2.5 bg-[#007A4D] text-white rounded-xl text-sm font-bold shadow-md hover:bg-[#005F3A] transition-colors"
+          className="shrink-0 flex items-center justify-center gap-2 px-5 py-2.5 bg-[#10a37f] text-white rounded-xl text-sm font-bold shadow-md hover:bg-[#0e8f6e] transition-colors"
         >
           <BarChart size={18} />
           Lihat Dashboard

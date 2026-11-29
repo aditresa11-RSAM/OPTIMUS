@@ -178,7 +178,7 @@ export default function GlobalFastDatePicker() {
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#047857] to-[#059669] px-4 py-3.5 text-white flex items-center justify-between">
+        <div className="bg-[#10a37f] px-4 py-3.5 text-white flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <button
               type="button"

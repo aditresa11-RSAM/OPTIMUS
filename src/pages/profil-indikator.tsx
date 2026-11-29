@@ -861,10 +861,10 @@ export default function ProfilIndikator() {
           {/* Left Side: Real Vector Typography & Description with Accent Bar (Teks Tajam, Jelas, & Kontras Sempurna) */}
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
             {/* Vertical Green Accent Bar */}
-            <div className="w-1.5 self-stretch bg-gradient-to-b from-[#10a37f] via-[#059669] to-[#007A4D] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
 
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
-              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#007A4D] tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
                 Profil Indikator Mutu RS
               </h1>
 
@@ -966,15 +966,15 @@ export default function ProfilIndikator() {
 
             {/* Custom high quality responsive listing grid cards or list table view */}
             <div id="master-indicators-panel" className="drop-shadow-table">
-              <div className="overflow-x-auto lg:overflow-x-hidden max-h-[640px] overflow-y-auto scrollbar-thin scrollbar-thumb-emerald-100 scrollbar-track-transparent">
+              <div className="overflow-x-auto lg:overflow-x-hidden max-h-[640px] overflow-y-auto ultra-thin-scrollbar">
                 <table className="w-full text-left border-collapse table-auto lg:table-fixed">
                   <thead>
                     <tr className="bg-emerald-700 text-white">
-                      <th className="sticky top-0 z-10 bg-transparent text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-12 md:w-16 text-center border-b border-emerald-700/30">No</th>
-                      <th className="sticky top-0 z-10 bg-transparent text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-24 md:w-36 text-center md:text-left border-b border-emerald-700/30">Kategori</th>
-                      <th className="sticky top-0 z-10 bg-transparent text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-auto md:w-[40%] text-left border-b border-emerald-700/30">Judul Indikator</th>
-                      <th className="sticky top-0 z-10 bg-transparent text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-24 md:w-32 text-center border-b border-emerald-700/30">Target</th>
-                      <th className="sticky top-0 z-10 bg-transparent text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-32 md:w-40 text-center border-b border-emerald-700/30">Aksi</th>
+                      <th className="sticky top-0 z-10 bg-emerald-700 text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-12 md:w-16 text-center border-b border-emerald-700/30">No</th>
+                      <th className="sticky top-0 z-10 bg-emerald-700 text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-24 md:w-32 text-center md:text-left border-b border-emerald-700/30">Kategori</th>
+                      <th className="sticky top-0 z-10 bg-emerald-700 text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-auto md:w-[40%] text-left border-b border-emerald-700/30">Judul Indikator</th>
+                      <th className="sticky top-0 z-10 bg-emerald-700 text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-28 md:w-36 text-center border-b border-emerald-700/30">Target</th>
+                      <th className="sticky top-0 z-10 bg-emerald-700 text-white py-3.5 px-3 md:py-4 md:px-4 font-bold text-xs uppercase tracking-wider w-32 md:w-40 text-center border-b border-emerald-700/30">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -1039,10 +1039,8 @@ export default function ProfilIndikator() {
                           </td>
                           
                           {/* Target representation */}
-                          <td className="py-2.5 px-3 md:py-4 md:px-4 text-center">
-                            <span className="inline-block text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-100 px-3 py-1 rounded-lg whitespace-nowrap shadow-3xs">
-                              {formatTarget(item.target, item.measurement_unit, item.reverse)}
-                            </span>
+                          <td className="py-2.5 px-2.5 md:py-4 md:px-4 text-xs md:text-sm font-black text-emerald-950 text-center leading-snug break-words whitespace-normal align-middle">
+                            {formatTarget(item.target, item.measurement_unit, item.reverse)}
                           </td>
                           
                           {/* Action Buttons with high accessibility sizes */}
@@ -1110,7 +1108,7 @@ export default function ProfilIndikator() {
 
               <div className="bg-emerald-500/5 px-6 py-6 border-b border-emerald-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-8">
                 <div className="flex items-center gap-3">
-                  <span className="p-2 bg-[#059669] text-white rounded-xl shadow-xs shadow-emerald-600/20 block">
+                  <span className="p-2 bg-[#10a37f] text-white rounded-xl shadow-xs shadow-emerald-600/20 block">
                     <Calculator size={18} />
                   </span>
                   <div>

@@ -159,9 +159,9 @@ export default function InteractiveDashboardModal({
   const getThemeColors = () => {
     if (activeModal === "TERCAPAI") {
       return {
-        headerBg: "bg-[#059669]",
+        headerBg: "bg-[#10a37f]",
         headerText: "text-white",
-        hoverBg: "hover:bg-[#059669]/10"
+        hoverBg: "hover:bg-[#10a37f]/10"
       };
     } else if (activeModal === "BELUM_TERCAPAI") {
       return {
@@ -325,7 +325,7 @@ export default function InteractiveDashboardModal({
                               )}
 
                               <td className="px-6 py-4 text-center">
-                                <span className={`inline-flex px-3 py-1 rounded-full text-[10px] uppercase font-black ${row.status === 'green' ? 'bg-[#DCFCE7] text-[#059669]' : row.status === 'orange' ? 'bg-[#FEF3C7] text-[#D97706]' : 'bg-[#FEE2E2] text-[#DC2626]'}`}>
+                                <span className={`inline-flex px-3 py-1 rounded-full text-[10px] uppercase font-black ${row.status === 'green' ? 'bg-[#DCFCE7] text-[#10a37f]' : row.status === 'orange' ? 'bg-[#FEF3C7] text-[#D97706]' : 'bg-[#FEE2E2] text-[#DC2626]'}`}>
                                   {row.status === 'green' ? 'Tercapai' : row.status === 'orange' ? 'Mendekati' : 'Tidak Tercapai'}
                                 </span>
                               </td>
@@ -366,7 +366,7 @@ export default function InteractiveDashboardModal({
                               <td className="px-6 md:py-4 text-slate-800 font-bold flex justify-between md:table-cell"><span className="md:hidden font-bold text-slate-500">Unit:</span> {row.unit}</td>
                               <td className="px-6 md:py-4 text-slate-500 flex justify-between md:table-cell"><span className="md:hidden font-bold text-slate-800">Insiden:</span> <span>{insidenText}</span></td>
                               <td className="px-6 py-4 text-center float-right md:float-none">
-                                <span className={`inline-flex px-3 py-1 rounded-full text-[10px] uppercase font-black border ${statusLaporan === 'Diterima' ? 'bg-[#DCFCE7] text-[#059669] border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}`}>
+                                <span className={`inline-flex px-3 py-1 rounded-full text-[10px] uppercase font-black border ${statusLaporan === 'Diterima' ? 'bg-[#DCFCE7] text-[#10a37f] border-emerald-200' : 'bg-orange-50 text-orange-700 border-orange-200'}`}>
                                   {statusLaporan}
                                 </span>
                               </td>
@@ -416,15 +416,15 @@ export default function InteractiveDashboardModal({
           <div className="w-full shrink-0 flex flex-col gap-4">
              {activeModal === "TERCAPAI" && (
                <>
-                 <div className="bg-[#059669]/5 border border-[#059669]/20 p-6 rounded-2xl shadow-sm">
-                   <h4 className="text-[#059669] font-black mb-4 uppercase tracking-wider text-xs">Summary Tercapai</h4>
+                 <div className="bg-[#10a37f]/5 border border-[#10a37f]/20 p-6 rounded-2xl shadow-sm">
+                   <h4 className="text-[#10a37f] font-black mb-4 uppercase tracking-wider text-xs">Summary Tercapai</h4>
                    <div className="flex flex-col md:flex-row items-center gap-8 w-full">
                      <div className="h-[180px] w-[180px] shrink-0 relative flex items-center justify-center mx-auto md:mx-0">
                        <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0}>
                          <RechartsPieChart>
                            <Pie
                              data={[
-                               { name: "Tercapai", value: summaryTercapai.length, color: "#059669" },
+                               { name: "Tercapai", value: summaryTercapai.length, color: "#10a37f" },
                                { name: "Belum", value: summaryBelumTercapai.length, color: "#cbd5e1" }
                              ]}
                              cx="50%"
@@ -436,27 +436,27 @@ export default function InteractiveDashboardModal({
                              stroke="none"
                              animationDuration={300}
                            >
-                             <Cell fill="#059669" />
+                             <Cell fill="#10a37f" />
                              <Cell fill="#cbd5e1" opacity={0.5} />
                            </Pie>
                          </RechartsPieChart>
                        </ResponsiveContainer>
                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                         <motion.span key={summaryTercapai.length} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="text-3xl font-black text-[#059669]">{inmTableData.length > 0 ? ((summaryTercapai.length / inmTableData.length) * 100).toFixed(0) : 0}%</motion.span>
-                         <span className="text-[10px] font-bold text-[#059669] uppercase tracking-wide">Capaian</span>
+                         <motion.span key={summaryTercapai.length} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="text-3xl font-black text-[#10a37f]">{inmTableData.length > 0 ? ((summaryTercapai.length / inmTableData.length) * 100).toFixed(0) : 0}%</motion.span>
+                         <span className="text-[10px] font-bold text-[#10a37f] uppercase tracking-wide">Capaian</span>
                        </div>
                      </div>
 
                      <div className="flex-1 w-full space-y-3">
-                       <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-[#059669]/10">
+                       <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-[#10a37f]/10">
                          <span className="text-slate-500 font-bold text-xs">Total Indikator</span>
                          <motion.span key={inmTableData.length} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-lg font-black text-slate-800">{inmTableData.length}</motion.span>
                        </div>
-                       <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-[#059669]/10">
-                         <span className="text-slate-500 font-bold text-xs"><span className="inline-block w-2 h-2 rounded-full bg-[#059669] mr-2"></span>Tercapai</span>
-                         <motion.span key={summaryTercapai.length} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-lg font-black text-[#059669]">{summaryTercapai.length}</motion.span>
+                       <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-[#10a37f]/10">
+                         <span className="text-slate-500 font-bold text-xs"><span className="inline-block w-2 h-2 rounded-full bg-[#10a37f] mr-2"></span>Tercapai</span>
+                         <motion.span key={summaryTercapai.length} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-lg font-black text-[#10a37f]">{summaryTercapai.length}</motion.span>
                        </div>
-                       <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-[#059669]/10">
+                       <div className="flex justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-[#10a37f]/10">
                          <span className="text-slate-500 font-bold text-xs"><span className="inline-block w-2 h-2 rounded-full bg-slate-300 mr-2"></span>Belum Tercapai</span>
                          <motion.span key={summaryBelumTercapai.length} initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-lg font-black text-slate-600">{summaryBelumTercapai.length}</motion.span>
                        </div>

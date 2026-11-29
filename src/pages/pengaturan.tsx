@@ -429,10 +429,10 @@ export default function Pengaturan() {
           {/* Left Side: Real Vector Typography & Description with Accent Bar */}
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
             {/* Vertical Green Accent Bar */}
-            <div className="w-1.5 self-stretch bg-gradient-to-b from-[#10a37f] via-[#059669] to-[#007A4D] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
 
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
-              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#007A4D] tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
                 Pengaturan Sistem OPTIMUS
               </h1>
 
@@ -671,7 +671,7 @@ export default function Pengaturan() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-2xl shadow-xs">
-                <PhDatabase weight="duotone" size={26} className="text-[#007A4D]" />
+                <PhDatabase weight="duotone" size={26} className="text-[#10a37f]" />
               </div>
               <div>
                 <h3 className="font-extrabold text-lg text-slate-800 tracking-tight">

@@ -34,6 +34,10 @@ import {
   ShieldCheck,
   Building,
   Building2,
+  GitCompare,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
 } from "lucide-react";
 import {
   XAxis,
@@ -65,6 +69,15 @@ import {
   parseNumericTarget,
   isReverseIndicatorTarget,
 } from "@/lib/mutuSync";
+import {
+  type PeriodFilterConfig,
+  filterDataMutuByPeriod,
+  formatPeriodDisplayLabel,
+  formatShortPeriodTag,
+  buildInmComparisonRows,
+  buildComparativeChartSeries,
+  buildIkpComparisonSummary,
+} from "@/lib/mutuComparison";
 import { formatTarget } from "../../lib/utils";
 import Link from "next/link";
 
@@ -158,6 +171,9 @@ export default function Dashboard() {
     (p) => normalizeCategory(p.category) === "SPM",
   ).length;
 
+  const [tableCategory, setTableCategory] = useState<
+    "INM" | "IMP-RS" | "IMP-Unit" | "SPM"
+  >("INM");
   const [chartCategory, setChartCategory] = useState<
     "INM" | "IMP-RS" | "IMP-Unit" | "SPM"
   >("INM");
@@ -173,12 +189,21 @@ export default function Dashboard() {
   const [selectedTriwulan, setSelectedTriwulan] = useState("Triwulan 1");
   const [selectedSemester, setSelectedSemester] = useState("Semester 1");
 
+  // Multi-Period Comparison State (e.g. Tahun 2025 vs Tahun 2026 across Bulanan, Triwulan, Semester, Tahunan)
+  const [isCompareMode, setIsCompareMode] = useState(false);
+  const [compareTahun, setCompareTahun] = useState("2025");
+  const [compareBulan, setCompareBulan] = useState("Januari");
+  const [compareTriwulan, setCompareTriwulan] = useState("Triwulan 1");
+  const [compareSemester, setCompareSemester] = useState("Semester 1");
+
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
       const localNow = getLocalCurrentYearMonth();
       setCurrentYear(localNow.year);
       setSelectedBulan(localNow.monthName);
+      setCompareBulan(localNow.monthName);
       setSelectedTahun(localNow.yearStr);
+      setCompareTahun(String(localNow.year - 1));
     });
     return () => cancelAnimationFrame(rafId);
   }, []);
@@ -256,6 +281,26 @@ export default function Dashboard() {
     cleaned.sort((a, b) => getInmRank(a.indicator_title) - getInmRank(b.indicator_title));
     return cleaned.slice(0, 13);
   }, [indicatorProfiles]);
+
+  const activeTableProfiles = useMemo(() => {
+    if (tableCategory === "INM") return strictlyInmProfiles;
+    return indicatorProfiles.filter(
+      (p) => normalizeCategory(p.category) === tableCategory,
+    );
+  }, [tableCategory, strictlyInmProfiles, indicatorProfiles]);
+
+  const activeTableHeading = useMemo(() => {
+    if (tableCategory === "INM") {
+      return `${strictlyInmProfiles.length || 13} Indikator Nasional Mutu (INM)`;
+    }
+    if (tableCategory === "IMP-RS") {
+      return `${activeTableProfiles.length} Indikator Mutu Prioritas RS (IMP-RS)`;
+    }
+    if (tableCategory === "IMP-Unit") {
+      return `${activeTableProfiles.length} Indikator Mutu Prioritas Unit (IMP-Unit)`;
+    }
+    return `${activeTableProfiles.length} Standar Pelayanan Minimal (SPM)`;
+  }, [tableCategory, strictlyInmProfiles.length, activeTableProfiles.length]);
 
   const chartCategoryProfiles = useMemo(() => {
     if (chartCategory === "INM") return strictlyInmProfiles;
@@ -436,8 +481,13 @@ export default function Dashboard() {
     };
   };
 
-  // Map 13 indicators table data based strictly on standard INM profiles
+  // Map 13 indicators table data based strictly on standard INM profiles (used by KPI cards)
   const inmTableData = strictlyInmProfiles.map((item, index) =>
+    buildTableRowForProfile(item, index),
+  );
+
+  // Realtime table rows for currently selected category tab (INM / IMP-RS / IMP-Unit / SPM)
+  const activeTableData = activeTableProfiles.map((item, index) =>
     buildTableRowForProfile(item, index),
   );
 
@@ -450,6 +500,92 @@ export default function Dashboard() {
   const belumTercapaiCount = inmTableData.filter(
     (i) => i.status === "red" || i.status === "orange",
   ).length;
+
+  // Comparison Period Configurations (Baseline vs Current)
+  const currFilterConfig: PeriodFilterConfig = useMemo(
+    () => ({
+      periodeMode,
+      bulan: selectedBulan,
+      triwulan: selectedTriwulan,
+      semester: selectedSemester,
+      tahun: selectedTahun,
+    }),
+    [
+      periodeMode,
+      selectedBulan,
+      selectedTriwulan,
+      selectedSemester,
+      selectedTahun,
+    ],
+  );
+
+  const baseFilterConfig: PeriodFilterConfig = useMemo(
+    () => ({
+      periodeMode,
+      bulan: compareBulan,
+      triwulan: compareTriwulan,
+      semester: compareSemester,
+      tahun: compareTahun,
+    }),
+    [periodeMode, compareBulan, compareTriwulan, compareSemester, compareTahun],
+  );
+
+  const baseFilteredDataMutu = useMemo(
+    () => filterDataMutuByPeriod(dataMutuList, baseFilterConfig),
+    [dataMutuList, baseFilterConfig],
+  );
+
+  const currPeriodLabel = useMemo(
+    () => formatPeriodDisplayLabel(currFilterConfig),
+    [currFilterConfig],
+  );
+  const basePeriodLabel = useMemo(
+    () => formatPeriodDisplayLabel(baseFilterConfig),
+    [baseFilterConfig],
+  );
+  const currShortTag = useMemo(
+    () => formatShortPeriodTag(currFilterConfig),
+    [currFilterConfig],
+  );
+  const baseShortTag = useMemo(
+    () => formatShortPeriodTag(baseFilterConfig),
+    [baseFilterConfig],
+  );
+
+  const activeTableComparisonRows = useMemo(
+    () =>
+      buildInmComparisonRows(
+        activeTableProfiles,
+        baseFilteredDataMutu,
+        filteredDataMutu,
+        formatTarget,
+      ),
+    [activeTableProfiles, baseFilteredDataMutu, filteredDataMutu],
+  );
+
+  const activeTableComparisonStats = useMemo(() => {
+    const baseTercapai = activeTableComparisonRows.filter(
+      (r) => r.baseHasData && r.baseStatus === "green",
+    ).length;
+    const currTercapai = activeTableComparisonRows.filter(
+      (r) => r.hasData && r.status === "green",
+    ).length;
+    const improved = activeTableComparisonRows.filter(
+      (r) => r.trendStatus === "improved",
+    ).length;
+    const declined = activeTableComparisonRows.filter(
+      (r) => r.trendStatus === "declined",
+    ).length;
+    const unchanged = activeTableComparisonRows.filter(
+      (r) => r.trendStatus === "unchanged",
+    ).length;
+    return { baseTercapai, currTercapai, improved, declined, unchanged };
+  }, [activeTableComparisonRows]);
+
+  const ikpComparisonSummary = useMemo(
+    () => buildIkpComparisonSummary(baseFilteredDataMutu, filteredDataMutu),
+    [baseFilteredDataMutu, filteredDataMutu],
+  );
 
   // IKP (Insiden Keselamatan Pasien) Aggregation Logic
   const ikpDataRaw = filteredDataMutu.filter((d) => d.kategori === "IKP");
@@ -482,6 +618,66 @@ export default function Dashboard() {
   const selectedIndikatorProfile = useMemo(() => {
     return indicatorProfiles.find((p) => p.id === activeIndikatorId);
   }, [indicatorProfiles, activeIndikatorId]);
+
+  const comparativeChartData = useMemo(
+    () =>
+      buildComparativeChartSeries(
+        selectedIndikatorProfile,
+        activeIndikatorId,
+        baseFilteredDataMutu,
+        filteredDataMutu,
+        currFilterConfig,
+      ),
+    [
+      selectedIndikatorProfile,
+      activeIndikatorId,
+      baseFilteredDataMutu,
+      filteredDataMutu,
+      currFilterConfig,
+    ],
+  );
+
+  const comparativeChartStats = useMemo(() => {
+    const currMatching = filteredDataMutu.filter(
+      (d) => d.indikator_id === activeIndikatorId,
+    );
+    const baseMatching = baseFilteredDataMutu.filter(
+      (d) => d.indikator_id === activeIndikatorId,
+    );
+    const currAvg =
+      currMatching.length > 0
+        ? aggregateEntriesCapaian(currMatching).capaian
+        : 0;
+    const baseAvg =
+      baseMatching.length > 0
+        ? aggregateEntriesCapaian(baseMatching).capaian
+        : 0;
+    const delta = Number((currAvg - baseAvg).toFixed(1));
+    const rawTarget =
+      selectedIndikatorProfile?.target ??
+      currMatching[0]?.target ??
+      baseMatching[0]?.target ??
+      80;
+    const isRev = isReverseIndicatorTarget(
+      rawTarget,
+      selectedIndikatorProfile?.reverse,
+    );
+    const targetNum = parseNumericTarget(rawTarget, isRev ? 0 : 80);
+    return {
+      currAvg: Number(currAvg.toFixed(1)),
+      baseAvg: Number(baseAvg.toFixed(1)),
+      delta,
+      hasCurr: currMatching.length > 0,
+      hasBase: baseMatching.length > 0,
+      targetNum,
+      isRev,
+    };
+  }, [
+    filteredDataMutu,
+    baseFilteredDataMutu,
+    activeIndikatorId,
+    selectedIndikatorProfile,
+  ]);
 
   // Compute real-time monthly performance for chosen indicator based strictly on standard input records
   const selectedChartData = useMemo(() => {
@@ -685,11 +881,11 @@ export default function Dashboard() {
           {/* Left Side: Dynamic Greeting & Title with Accent Bar */}
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
             {/* Vertical Green Accent Bar */}
-            <div className="w-1.5 self-stretch bg-gradient-to-b from-[#10a37f] via-[#059669] to-[#007A4D] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
 
             <div className="space-y-1 sm:space-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5">
-                <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#007A4D] tracking-tight leading-tight flex items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight flex items-center gap-2.5">
                   <span>{greeting.text}</span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -700,7 +896,7 @@ export default function Dashboard() {
                 </h1>
               </div>
 
-              <h2 className="text-xl sm:text-2xl md:text-[25px] font-extrabold text-[#007A4D] tracking-tight leading-tight">
+              <h2 className="text-xl sm:text-2xl md:text-[25px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
                 Hai, Sobat UOBK RSUD AL-MULK
               </h2>
 
@@ -723,102 +919,306 @@ export default function Dashboard() {
           <img
             src="/uploads/medical_team_popout.png?v=3"
             alt="Tim Medis UOBK RSUD Al-Mulk"
-            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom drop-shadow-[0_10px_20px_rgba(0,95,58,0.22)] transition-transform duration-500 group-hover:scale-[1.03] origin-bottom"
+            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom drop-shadow-[0_10px_20px_rgba(16,163,127,0.22)] transition-transform duration-500 group-hover:scale-[1.03] origin-bottom"
           />
         </div>
       </div>
 
-      {/* Metric Controls Bar: Filter Periode tepat di pojok kanan atas 4 Card */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse" />
-          <span className="text-xs sm:text-[13px] font-black text-slate-700 uppercase tracking-wide">
-            REKAPITULASI CAPAIAN INDIKATOR MUTU RUMAH SAKIT
-          </span>
-        </div>
-
-        {/* Filter Periode di pojok kanan atas 4 Card */}
-        <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto bg-white/95 backdrop-blur-xs p-1 sm:p-1.5 rounded-2xl border border-gray-100 shadow-xs">
-          <div className="flex items-center gap-1.5 clay-select px-3 py-1.5 shrink-0">
-            <Filter size={13} className="text-emerald-600" />
-            <select
-              value={periodeMode}
-              onChange={(e) => setPeriodeMode(e.target.value)}
-              className="py-0.5 bg-transparent outline-none text-xs font-bold text-gray-700 cursor-pointer"
-            >
-              <option value="Bulanan">Bulanan</option>
-              <option value="Triwulan">Triwulan</option>
-              <option value="Semester">Semester</option>
-              <option value="Tahunan">Tahunan</option>
-            </select>
+      {/* Metric Controls Bar: Filter Periode & Mode Perbandingan Data */}
+      <div className="space-y-3 pt-1">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-[#10a37f] shadow-[0_0_8px_rgba(16,163,127,0.9)] animate-pulse" />
+            <span className="text-xs sm:text-[13px] font-black text-slate-700 uppercase tracking-wide">
+              REKAPITULASI CAPAIAN INDIKATOR MUTU RUMAH SAKIT
+            </span>
+            {isCompareMode && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#10a37f]/10 text-[#10a37f] border border-[#10a37f]/25 text-[10px] font-black uppercase tracking-wider">
+                <GitCompare size={11} />
+                {baseShortTag} vs {currShortTag}
+              </span>
+            )}
           </div>
 
-          {periodeMode === "Bulanan" && (
+          {/* Filter Periode + Tombol Bandingkan Data */}
+          <div className="flex flex-wrap items-center gap-1.5 self-start lg:self-auto bg-white/95 backdrop-blur-xs p-1 sm:p-1.5 rounded-2xl border border-gray-100 shadow-xs">
+            <div className="flex items-center gap-1.5 clay-select px-3 py-1.5 shrink-0">
+              <Filter size={13} className="text-[#10a37f]" />
+              <select
+                aria-label="Mode Periode"
+                value={periodeMode}
+                onChange={(e) => setPeriodeMode(e.target.value)}
+                className="py-0.5 bg-transparent outline-none text-xs font-bold text-gray-700 cursor-pointer"
+              >
+                <option value="Bulanan">Bulanan</option>
+                <option value="Triwulan">Triwulan</option>
+                <option value="Semester">Semester</option>
+                <option value="Tahunan">Tahunan</option>
+              </select>
+            </div>
+
+            {periodeMode === "Bulanan" && (
+              <select
+                aria-label="Bulan Utama"
+                value={selectedBulan}
+                onChange={(e) => {
+                  setSelectedBulan(e.target.value);
+                  setCompareBulan(e.target.value);
+                }}
+                className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
+              >
+                {INDONESIAN_MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {periodeMode === "Triwulan" && (
+              <select
+                aria-label="Triwulan Utama"
+                value={selectedTriwulan}
+                onChange={(e) => {
+                  setSelectedTriwulan(e.target.value);
+                  setCompareTriwulan(e.target.value);
+                }}
+                className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
+              >
+                <option value="Triwulan 1">Triwulan 1 (Jan-Mar)</option>
+                <option value="Triwulan 2">Triwulan 2 (Apr-Jun)</option>
+                <option value="Triwulan 3">Triwulan 3 (Jul-Sep)</option>
+                <option value="Triwulan 4">Triwulan 4 (Okt-Des)</option>
+              </select>
+            )}
+
+            {periodeMode === "Semester" && (
+              <select
+                aria-label="Semester Utama"
+                value={selectedSemester}
+                onChange={(e) => {
+                  setSelectedSemester(e.target.value);
+                  setCompareSemester(e.target.value);
+                }}
+                className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
+              >
+                <option value="Semester 1">Semester 1 (Jan-Jun)</option>
+                <option value="Semester 2">Semester 2 (Jul-Des)</option>
+              </select>
+            )}
+
             <select
-              value={selectedBulan}
-              onChange={(e) => setSelectedBulan(e.target.value)}
+              aria-label="Tahun Utama"
+              value={selectedTahun}
+              onChange={(e) => setSelectedTahun(e.target.value)}
               className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
             >
-              {[
-                "Januari",
-                "Februari",
-                "Maret",
-                "April",
-                "Mei",
-                "Juni",
-                "Juli",
-                "Agustus",
-                "September",
-                "Oktober",
-                "November",
-                "Desember",
-              ].map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
+              {Array.from({ length: 5 }).map((_, i) => {
+                const y = currentYear - i;
+                return (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                );
+              })}
             </select>
-          )}
 
-          {periodeMode === "Triwulan" && (
-            <select
-              value={selectedTriwulan}
-              onChange={(e) => setSelectedTriwulan(e.target.value)}
-              className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
+            <button
+              type="button"
+              data-testid="toggle-compare-mode"
+              onClick={() => setIsCompareMode((prev) => !prev)}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer shrink-0 ${
+                isCompareMode
+                  ? "bg-[#10a37f] text-white shadow-sm shadow-[#10a37f]/30"
+                  : "bg-emerald-50 text-[#10a37f] hover:bg-emerald-100/80 border border-emerald-200/70"
+              }`}
             >
-              <option value="Triwulan 1">Triwulan 1 (Jan-Mar)</option>
-              <option value="Triwulan 2">Triwulan 2 (Apr-Jun)</option>
-              <option value="Triwulan 3">Triwulan 3 (Jul-Sep)</option>
-              <option value="Triwulan 4">Triwulan 4 (Okt-Des)</option>
-            </select>
-          )}
-
-          {periodeMode === "Semester" && (
-            <select
-              value={selectedSemester}
-              onChange={(e) => setSelectedSemester(e.target.value)}
-              className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
-            >
-              <option value="Semester 1">Semester 1 (Jan-Jun)</option>
-              <option value="Semester 2">Semester 2 (Jul-Des)</option>
-            </select>
-          )}
-
-          <select
-            value={selectedTahun}
-            onChange={(e) => setSelectedTahun(e.target.value)}
-            className="px-3 py-1.5 clay-select outline-none text-xs font-bold text-gray-700 cursor-pointer"
-          >
-            {Array.from({ length: 5 }).map((_, i) => {
-              const y = currentYear - i;
-              return (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              );
-            })}
-          </select>
+              <GitCompare size={13} />
+              <span>{isCompareMode ? "Tutup Perbandingan" : "Bandingkan Data"}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Comparison Control Panel (Active when Bandingkan Data is enabled) */}
+        {isCompareMode && (
+          <div
+            data-testid="comparison-control-panel"
+            className="bg-white rounded-2xl border border-[#10a37f]/25 shadow-sm p-3 sm:p-4 transition-all duration-300"
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              {/* Left: Mode Skala Perbandingan Segmented Tabs */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-[#10a37f] text-white flex items-center justify-center shadow-xs shrink-0">
+                    <GitCompare size={14} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-800 leading-tight">
+                      Perbandingan Data Mutu RS
+                    </p>
+                    <p className="text-[10px] font-semibold text-slate-500">
+                      Per Bulan, Triwulan, Semester &amp; Tahunan
+                    </p>
+                  </div>
+                </div>
+
+                <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 gap-1">
+                  {(["Bulanan", "Triwulan", "Semester", "Tahunan"] as const).map(
+                    (mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        data-testid={`compare-mode-${mode}`}
+                        onClick={() => setPeriodeMode(mode)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
+                          periodeMode === mode
+                            ? "bg-[#10a37f] text-white shadow-xs"
+                            : "text-slate-600 hover:text-[#10a37f]"
+                        }`}
+                      >
+                        {mode === "Bulanan" ? "Per Bulan" : mode}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Baseline Period (Pembanding) vs Primary Period (Utama) Selectors */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                {/* Periode Pembanding (Baseline, e.g. 2025) */}
+                <div className="flex items-center gap-1.5 bg-blue-50/70 border border-blue-200/70 px-2.5 py-1.5 rounded-xl shrink-0">
+                  <span className="inline-block w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                  <span className="text-[10px] font-extrabold text-blue-800 uppercase tracking-wider">
+                    Pembanding:
+                  </span>
+                  {periodeMode === "Bulanan" && (
+                    <select
+                      aria-label="Bulan Pembanding"
+                      data-testid="compare-bulan-select"
+                      value={compareBulan}
+                      onChange={(e) => setCompareBulan(e.target.value)}
+                      className="bg-white border border-blue-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      {INDONESIAN_MONTHS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {periodeMode === "Triwulan" && (
+                    <select
+                      aria-label="Triwulan Pembanding"
+                      data-testid="compare-triwulan-select"
+                      value={compareTriwulan}
+                      onChange={(e) => setCompareTriwulan(e.target.value)}
+                      className="bg-white border border-blue-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      <option value="Triwulan 1">Triwulan 1</option>
+                      <option value="Triwulan 2">Triwulan 2</option>
+                      <option value="Triwulan 3">Triwulan 3</option>
+                      <option value="Triwulan 4">Triwulan 4</option>
+                    </select>
+                  )}
+                  {periodeMode === "Semester" && (
+                    <select
+                      aria-label="Semester Pembanding"
+                      data-testid="compare-semester-select"
+                      value={compareSemester}
+                      onChange={(e) => setCompareSemester(e.target.value)}
+                      className="bg-white border border-blue-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      <option value="Semester 1">Semester 1</option>
+                      <option value="Semester 2">Semester 2</option>
+                    </select>
+                  )}
+                  <select
+                    aria-label="Tahun Pembanding"
+                    data-testid="compare-tahun-select"
+                    value={compareTahun}
+                    onChange={(e) => setCompareTahun(e.target.value)}
+                    className="bg-white border border-blue-200 rounded-lg px-2 py-1 text-xs font-extrabold text-blue-700 outline-none cursor-pointer"
+                  >
+                    {Array.from({ length: 5 }).map((_, i) => {
+                      const y = currentYear - i;
+                      return (
+                        <option key={y} value={y}>
+                          Tahun {y}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <span className="text-[11px] font-black text-slate-400 uppercase px-0.5 shrink-0">
+                  VS
+                </span>
+
+                {/* Periode Utama (Current, e.g. 2026) */}
+                <div className="flex items-center gap-1.5 bg-emerald-50/80 border border-[#10a37f]/30 px-2.5 py-1.5 rounded-xl shrink-0">
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#10a37f] shrink-0" />
+                  <span className="text-[10px] font-extrabold text-[#10a37f] uppercase tracking-wider">
+                    Utama:
+                  </span>
+                  {periodeMode === "Bulanan" && (
+                    <select
+                      aria-label="Bulan Utama Panel"
+                      value={selectedBulan}
+                      onChange={(e) => setSelectedBulan(e.target.value)}
+                      className="bg-white border border-[#10a37f]/30 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      {INDONESIAN_MONTHS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {periodeMode === "Triwulan" && (
+                    <select
+                      aria-label="Triwulan Utama Panel"
+                      value={selectedTriwulan}
+                      onChange={(e) => setSelectedTriwulan(e.target.value)}
+                      className="bg-white border border-[#10a37f]/30 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      <option value="Triwulan 1">Triwulan 1</option>
+                      <option value="Triwulan 2">Triwulan 2</option>
+                      <option value="Triwulan 3">Triwulan 3</option>
+                      <option value="Triwulan 4">Triwulan 4</option>
+                    </select>
+                  )}
+                  {periodeMode === "Semester" && (
+                    <select
+                      aria-label="Semester Utama Panel"
+                      value={selectedSemester}
+                      onChange={(e) => setSelectedSemester(e.target.value)}
+                      className="bg-white border border-[#10a37f]/30 rounded-lg px-2 py-1 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+                    >
+                      <option value="Semester 1">Semester 1</option>
+                      <option value="Semester 2">Semester 2</option>
+                    </select>
+                  )}
+                  <select
+                    aria-label="Tahun Utama Panel"
+                    data-testid="primary-tahun-select"
+                    value={selectedTahun}
+                    onChange={(e) => setSelectedTahun(e.target.value)}
+                    className="bg-white border border-[#10a37f]/30 rounded-lg px-2 py-1 text-xs font-extrabold text-[#10a37f] outline-none cursor-pointer"
+                  >
+                    {Array.from({ length: 5 }).map((_, i) => {
+                      const y = currentYear - i;
+                      return (
+                        <option key={y} value={y}>
+                          Tahun {y}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* KPI Overview Cards */}
@@ -1049,85 +1449,300 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 1. 13 Indikator Nasional Mutu (INM) Table */}
+      {/* 1. Indikator Mutu Realtime Table (INM, IMP-RS, IMP-Unit, SPM) */}
       <div className="clay-surface p-4 md:p-6 lg:p-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 md:mb-8 gap-3 md:gap-4 md:px-2">
-          <div>
-            <h2 className="text-xl md:text-2xl font-extrabold text-[#10a37f] tracking-tight leading-normal">
-              13 Indikator Nasional Mutu (INM)
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 md:mb-6 gap-3 md:gap-4 md:px-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2
+              data-testid="dashboard-indicator-table-title"
+              className="text-xl md:text-2xl font-extrabold text-[#10a37f] tracking-tight leading-normal"
+            >
+              {activeTableHeading}
             </h2>
+            {isCompareMode && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10a37f]/10 text-[#10a37f] border border-[#10a37f]/25 text-xs font-extrabold">
+                <GitCompare size={13} />
+                {basePeriodLabel} vs {currPeriodLabel}
+              </span>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2 md:gap-5 text-[9px] md:text-xs font-bold text-gray-600">
-            <div className="flex items-center gap-1.5 md:gap-2">
-              <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-emerald-500 shadow-xs shrink-0" />
-              <span>Tercapai</span>
-            </div>
-            <div className="flex items-center gap-1.5 md:gap-2">
-              <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-orange-400 shadow-xs shrink-0" />
-              <span>Mendekati</span>
-            </div>
-            <div className="flex items-center gap-1.5 md:gap-2">
-              <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-red-500 shadow-xs shrink-0" />
-              <span>Tidak Tercapai</span>
-            </div>
+          <div
+            role="tablist"
+            aria-label="Kategori tabel indikator mutu"
+            data-testid="dashboard-table-category-tabs"
+            className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 gap-1 self-start md:self-auto"
+          >
+            {(["INM", "IMP-RS", "IMP-Unit", "SPM"] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={tableCategory === cat}
+                data-testid={`table-category-tab-${cat}`}
+                onClick={() => setTableCategory(cat)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                  tableCategory === cat
+                    ? "bg-[#10a37f] text-white shadow-xs"
+                    : "text-slate-600 hover:text-emerald-700"
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
         </div>
 
+        {/* Comparison Summary Cards for Active Indicator Table */}
+        {isCompareMode && (
+          <div
+            data-testid="inm-comparison-summary"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 mb-5 md:px-2"
+          >
+            <div className="bg-blue-50/70 border border-blue-200/70 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between">
+              <span className="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider">
+                Target Tercapai ({baseShortTag})
+              </span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-xl sm:text-2xl font-black text-slate-800 tabular-nums">
+                  {activeTableComparisonStats.baseTercapai}
+                </span>
+                <span className="text-xs font-bold text-slate-400">
+                  / {activeTableProfiles.length} {tableCategory}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-emerald-50/80 border border-[#10a37f]/30 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between">
+              <span className="text-[10px] font-extrabold text-[#10a37f] uppercase tracking-wider">
+                Target Tercapai ({currShortTag})
+              </span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-xl sm:text-2xl font-black text-slate-800 tabular-nums">
+                  {activeTableComparisonStats.currTercapai}
+                </span>
+                <span className="text-xs font-bold text-slate-400">
+                  / {activeTableProfiles.length} {tableCategory}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between shadow-2xs">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                Tren Meningkat / Membaik
+              </span>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="text-xl sm:text-2xl font-black text-[#10a37f] tabular-nums">
+                  {activeTableComparisonStats.improved}
+                </span>
+                <span className="text-xs font-bold text-slate-500">Indikator</span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between shadow-2xs">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                Tren Menurun / Stabil
+              </span>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="text-sm sm:text-base font-black text-rose-600 tabular-nums">
+                  {activeTableComparisonStats.declined} Turun
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="text-sm sm:text-base font-black text-slate-600 tabular-nums">
+                  {activeTableComparisonStats.unchanged} Tetap
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="overflow-hidden md:overflow-x-auto drop-shadow-table">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[400px] md:min-w-[700px] text-left border-collapse table-fixed">
-              <thead>
-                <tr className="bg-[#10a37f] text-white">
-                  <th className="py-2 px-1.5 md:py-4 md:px-8 font-black text-[8px] md:text-xs border-r border-[#10a37f]/20 w-6 md:w-16 text-center">
-                    NO
-                  </th>
-                  <th className="py-2 px-2 md:py-4 md:px-6 font-black text-[8px] md:text-xs uppercase tracking-wider text-center">
-                    Indikator Mutu
-                  </th>
-                  <th className="py-2 px-1.5 md:py-4 md:px-6 font-black text-[8px] md:text-xs text-center uppercase tracking-wider w-12 md:w-32">
-                    Target
-                  </th>
-                  <th className="py-2 px-1.5 md:py-4 md:px-8 font-black text-[8px] md:text-xs text-center uppercase tracking-wider w-14 md:w-32">
-                    Capaian
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {inmTableData.map((item, idx) => (
-                  <tr
-                    key={idx}
-                    className={`border-b border-gray-50 hover:bg-emerald-50/45 transition-colors ${
-                      idx % 2 === 0 ? "bg-white" : "bg-[#fafdfc]"
-                    }`}
-                  >
-                    <td className="py-2 px-1.5 md:py-4 md:px-8 text-[8px] md:text-sm font-bold text-gray-500 text-center border-r border-gray-50">
-                      {item.no}
-                    </td>
-                    <td className="py-2 px-2 md:py-4 md:px-6 text-[8px] md:text-sm font-extrabold text-gray-800 leading-snug break-words max-w-[120px] md:max-w-none">
-                      {item.name}
-                    </td>
-                    <td className="py-2 px-1.5 md:py-4 md:px-6 text-[8px] md:text-sm font-black text-emerald-950 text-center">
-                      {item.target}
-                    </td>
-                    <td className="py-2 px-1 md:py-4 md:px-8 text-center">
-                      <span
-                        className={`inline-block px-1 md:px-4 py-0.5 md:py-1.5 rounded-full text-[7px] md:text-xs font-black whitespace-nowrap border min-w-[40px] md:min-w-[75px] text-center ${
-                          item.capaian === "0%"
-                            ? "bg-slate-50 text-slate-400 border-slate-100"
-                            : item.status === "red"
-                              ? "bg-red-50 text-red-600 border-red-100"
-                              : item.status === "orange"
-                                ? "bg-orange-50 text-orange-600 border-orange-100"
-                                : "bg-emerald-50 text-emerald-600 border-emerald-100"
+          <div
+            data-testid="dashboard-table-scroll-wrapper"
+            className={`overflow-x-auto ultra-thin-scrollbar ${
+              activeTableData.length > 15 ? "max-h-[640px] overflow-y-auto" : ""
+            }`}
+          >
+            {!isCompareMode ? (
+              <table
+                data-testid="dashboard-indicator-table"
+                className="w-full min-w-[400px] md:min-w-[700px] text-left border-collapse table-fixed"
+              >
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-[#10a37f] text-white">
+                    <th className="py-2 px-1.5 md:py-4 md:px-8 font-black text-[8px] md:text-xs border-r border-[#10a37f]/20 w-6 md:w-16 text-center">
+                      NO
+                    </th>
+                    <th className="py-2 px-2 md:py-4 md:px-6 font-black text-[8px] md:text-xs uppercase tracking-wider text-center">
+                      Indikator Mutu
+                    </th>
+                    <th className="py-2 px-1.5 md:py-4 md:px-6 font-black text-[8px] md:text-xs text-center uppercase tracking-wider w-12 md:w-32">
+                      Target
+                    </th>
+                    <th className="py-2 px-1.5 md:py-4 md:px-8 font-black text-[8px] md:text-xs text-center uppercase tracking-wider w-14 md:w-32">
+                      Capaian
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeTableData.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="py-10 px-6 text-center text-xs md:text-sm font-bold text-slate-400"
+                      >
+                        Belum ada indikator terdaftar untuk kategori {tableCategory}.
+                      </td>
+                    </tr>
+                  ) : (
+                    activeTableData.map((item, idx) => (
+                      <tr
+                        key={item.id || idx}
+                        className={`border-b border-gray-50 hover:bg-emerald-50/45 transition-colors ${
+                          idx % 2 === 0 ? "bg-white" : "bg-[#fafdfc]"
                         }`}
                       >
-                        {item.capaian}
-                      </span>
-                    </td>
+                        <td className="py-2 px-1.5 md:py-4 md:px-8 text-[8px] md:text-sm font-bold text-gray-500 text-center border-r border-gray-50">
+                          {item.no}
+                        </td>
+                        <td className="py-2 px-2 md:py-4 md:px-6 text-[8px] md:text-sm font-extrabold text-gray-800 leading-snug break-words max-w-[120px] md:max-w-none">
+                          {item.name}
+                        </td>
+                        <td className="py-2 px-1.5 md:py-4 md:px-6 text-[8px] md:text-sm font-black text-emerald-950 text-center">
+                          {item.target}
+                        </td>
+                        <td className="py-2 px-1 md:py-4 md:px-8 text-center">
+                          <span
+                            className={`inline-block px-1 md:px-4 py-0.5 md:py-1.5 rounded-full text-[7px] md:text-xs font-black whitespace-nowrap border min-w-[40px] md:min-w-[75px] text-center ${
+                              item.capaian === "0%"
+                                ? "bg-slate-50 text-slate-400 border-slate-100"
+                                : item.status === "red"
+                                  ? "bg-red-50 text-red-600 border-red-100"
+                                  : item.status === "orange"
+                                    ? "bg-orange-50 text-orange-600 border-orange-100"
+                                    : "bg-emerald-50 text-emerald-600 border-emerald-100"
+                            }`}
+                          >
+                            {item.capaian}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            ) : (
+              <table
+                data-testid="inm-comparison-table"
+                className="w-full min-w-[640px] md:min-w-[860px] text-left border-collapse"
+              >
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-[#10a37f] text-white">
+                    <th className="py-3 px-2 md:py-4 md:px-5 font-black text-[9px] md:text-xs border-r border-white/15 w-10 md:w-14 text-center">
+                      NO
+                    </th>
+                    <th className="py-3 px-3 md:py-4 md:px-5 font-black text-[9px] md:text-xs uppercase tracking-wider border-r border-white/15">
+                      Indikator Mutu
+                    </th>
+                    <th className="py-3 px-2 md:py-4 md:px-4 font-black text-[9px] md:text-xs text-center uppercase tracking-wider border-r border-white/15 w-20 md:w-28">
+                      Target
+                    </th>
+                    <th className="py-3 px-2 md:py-4 md:px-4 font-black text-[9px] md:text-xs text-center uppercase tracking-wider border-r border-white/15 w-28 md:w-36 bg-[#0e8f6e]/70">
+                      Capaian ({baseShortTag})
+                    </th>
+                    <th className="py-3 px-2 md:py-4 md:px-4 font-black text-[9px] md:text-xs text-center uppercase tracking-wider border-r border-white/15 w-28 md:w-36">
+                      Capaian ({currShortTag})
+                    </th>
+                    <th className="py-3 px-2 md:py-4 md:px-4 font-black text-[9px] md:text-xs text-center uppercase tracking-wider w-28 md:w-36">
+                      GAP
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {activeTableComparisonRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="py-10 px-6 text-center text-xs md:text-sm font-bold text-slate-400"
+                      >
+                        Belum ada indikator terdaftar untuk kategori {tableCategory}.
+                      </td>
+                    </tr>
+                  ) : (
+                    activeTableComparisonRows.map((row, idx) => (
+                      <tr
+                        key={row.id}
+                        className={`border-b border-gray-50 hover:bg-emerald-50/45 transition-colors ${
+                          idx % 2 === 0 ? "bg-white" : "bg-[#fafdfc]"
+                        }`}
+                      >
+                        <td className="py-2.5 px-2 md:py-3.5 md:px-5 text-[10px] md:text-sm font-bold text-gray-500 text-center border-r border-gray-50 tabular-nums">
+                          {row.no}
+                        </td>
+                        <td className="py-2.5 px-3 md:py-3.5 md:px-5 text-[10px] md:text-sm font-extrabold text-gray-800 leading-snug border-r border-gray-50">
+                          {row.name}
+                        </td>
+                        <td className="py-2.5 px-2 md:py-3.5 md:px-4 text-[10px] md:text-sm font-black text-emerald-950 text-center border-r border-gray-50 tabular-nums">
+                          {row.target}
+                        </td>
+                        <td className="py-2.5 px-2 md:py-3.5 md:px-4 text-center border-r border-gray-50 bg-slate-50/40">
+                          <span
+                            className={`inline-block px-2.5 md:px-3.5 py-1 rounded-full text-[9px] md:text-xs font-black whitespace-nowrap border min-w-[54px] md:min-w-[72px] text-center tabular-nums ${
+                              !row.baseHasData
+                                ? "bg-slate-50 text-slate-400 border-slate-100"
+                                : row.baseStatus === "red"
+                                  ? "bg-red-50 text-red-600 border-red-100"
+                                  : row.baseStatus === "orange"
+                                    ? "bg-orange-50 text-orange-600 border-orange-100"
+                                    : "bg-emerald-50 text-emerald-600 border-emerald-100"
+                            }`}
+                          >
+                            {row.baseCapaian}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 md:py-3.5 md:px-4 text-center border-r border-gray-50">
+                          <span
+                            className={`inline-block px-2.5 md:px-3.5 py-1 rounded-full text-[9px] md:text-xs font-black whitespace-nowrap border min-w-[54px] md:min-w-[72px] text-center tabular-nums ${
+                              !row.hasData
+                                ? "bg-slate-50 text-slate-400 border-slate-100"
+                                : row.status === "red"
+                                  ? "bg-red-50 text-red-600 border-red-100"
+                                  : row.status === "orange"
+                                    ? "bg-orange-50 text-orange-600 border-orange-100"
+                                    : "bg-emerald-50 text-emerald-600 border-emerald-100"
+                            }`}
+                          >
+                            {row.capaian}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 md:py-3.5 md:px-4 text-center">
+                          {row.trendStatus === "no_data" ? (
+                            <span className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[9px] md:text-[11px] font-bold bg-slate-50 text-slate-400 border border-slate-100">
+                              <Minus size={11} />
+                              <span>0%</span>
+                            </span>
+                          ) : row.trendStatus === "improved" ? (
+                            <span className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[9px] md:text-[11px] font-black bg-emerald-50 text-[#10a37f] border border-emerald-200 tabular-nums">
+                              <ArrowUpRight size={12} />
+                              <span>{row.deltaFormatted}</span>
+                            </span>
+                          ) : row.trendStatus === "declined" ? (
+                            <span className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[9px] md:text-[11px] font-black bg-red-50 text-red-600 border border-red-200 tabular-nums">
+                              <ArrowDownRight size={12} />
+                              <span>{row.deltaFormatted}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-full text-[9px] md:text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 tabular-nums">
+                              <Minus size={11} />
+                              <span>Stabil (0%)</span>
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </div>
@@ -1238,7 +1853,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {selectedChartData.length === 0 ? (
+        {!isCompareMode && selectedChartData.length === 0 ? (
           <div className="w-full flex items-center justify-center">
             <div className="flex flex-col items-center justify-center py-16 px-4 bg-slate-50/20 rounded-3xl border border-dashed border-gray-200 w-full animate-pulse">
               <div className="bg-slate-100 text-slate-400 p-4 rounded-full mb-3">
@@ -1256,6 +1871,211 @@ export default function Dashboard() {
                   Menu Input Data
                 </Link>{" "}
                 untuk merespons grafik progres riwayat mutu secara langsung.
+              </p>
+            </div>
+          </div>
+        ) : isCompareMode ? (
+          <div
+            data-testid="chart-comparison-container"
+            className="drop-shadow-card p-4 sm:p-6 flex flex-col items-center mt-2 space-y-5"
+          >
+            <div className="text-center w-full px-4">
+              <h3 className="text-[16px] font-bold text-slate-800 leading-tight" style={{ fontSize: "16px" }}>
+                {selectedIndikatorProfile?.indicator_title || "Indikator Mutu"}
+              </h3>
+              <p className="text-xs font-bold text-slate-500 mt-1.5 uppercase tracking-wider">
+                UOBK RSUD AL-MULK KOTA SUKABUMI
+              </p>
+              <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 text-[#10a37f] border border-[#10a37f]/20 text-[11px] font-extrabold">
+                <GitCompare size={12} />
+                <span>
+                  Komparasi: {basePeriodLabel} vs {currPeriodLabel}
+                </span>
+              </div>
+            </div>
+
+            {/* Comparative KPI Strip */}
+            <div
+              data-testid="chart-comparison-summary"
+              className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 w-full"
+            >
+              <div className="bg-blue-50/70 border border-blue-200/70 rounded-2xl p-3 sm:p-3.5">
+                <p className="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider">
+                  Rata-rata ({baseShortTag})
+                </p>
+                <p className="text-xl sm:text-2xl font-black text-slate-800 mt-1 tabular-nums">
+                  {comparativeChartStats.baseAvg}%
+                </p>
+              </div>
+              <div className="bg-emerald-50/80 border border-[#10a37f]/30 rounded-2xl p-3 sm:p-3.5">
+                <p className="text-[10px] font-extrabold text-[#10a37f] uppercase tracking-wider">
+                  Rata-rata ({currShortTag})
+                </p>
+                <p className="text-xl sm:text-2xl font-black text-slate-800 mt-1 tabular-nums">
+                  {comparativeChartStats.currAvg}%
+                </p>
+              </div>
+              <div className="bg-white border border-slate-200/80 rounded-2xl p-3 sm:p-3.5">
+                <p className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  Selisih Capaian (Δ)
+                </p>
+                <p
+                  className={`text-xl sm:text-2xl font-black mt-1 tabular-nums ${
+                    comparativeChartStats.delta > 0
+                      ? "text-[#10a37f]"
+                      : comparativeChartStats.delta < 0
+                        ? "text-red-600"
+                        : "text-slate-700"
+                  }`}
+                >
+                  {comparativeChartStats.delta > 0
+                    ? `+${comparativeChartStats.delta}%`
+                    : `${comparativeChartStats.delta}%`}
+                </p>
+              </div>
+              <div className="bg-red-50/60 border border-red-200/70 rounded-2xl p-3 sm:p-3.5">
+                <p className="text-[10px] font-extrabold text-red-600 uppercase tracking-wider">
+                  Standar Target
+                </p>
+                <p className="text-xl sm:text-2xl font-black text-red-600 mt-1 tabular-nums">
+                  {formatTarget(
+                    selectedIndikatorProfile?.target,
+                    selectedIndikatorProfile?.measurement_unit,
+                    selectedIndikatorProfile?.reverse,
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {/* Comparative Bar Chart */}
+            <div className="relative w-full h-[300px] shrink-0 mt-2">
+              <div className="absolute inset-0 overflow-hidden">
+                <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0}>
+                  <ComposedChart
+                    data={comparativeChartData}
+                    margin={{ top: 24, right: 12, left: -18, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 12, fill: "#64748b", fontWeight: "bold" }}
+                      axisLine={false}
+                      tickLine={false}
+                      dy={8}
+                    />
+                    <YAxis
+                      domain={[0, 100]}
+                      tickFormatter={(val) => (val === 0 ? "0" : val)}
+                      tick={{ fontSize: 10, fill: "#94a3b8", fontWeight: 600 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickCount={5}
+                    />
+                    <Tooltip
+                      content={<CustomTooltip />}
+                      cursor={{ fill: "transparent" }}
+                    />
+                    <Legend
+                      verticalAlign="bottom"
+                      align="center"
+                      iconType="circle"
+                      wrapperStyle={{
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        paddingTop: "15px",
+                      }}
+                    />
+                    <Bar
+                      shape={<TwoDShadowBar />}
+                      dataKey="CapaianPembanding"
+                      name={`Capaian (${baseShortTag})`}
+                      fill="#3B82F6"
+                      maxBarSize={42}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
+                        dataKey="CapaianPembanding"
+                        position="top"
+                        offset={8}
+                        formatter={(val: number) => `${val}%`}
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: "bold",
+                          fill: "#2563EB",
+                        }}
+                      />
+                    </Bar>
+                    <Bar
+                      shape={<TwoDShadowBar />}
+                      dataKey="Capaian"
+                      name={`Capaian (${currShortTag})`}
+                      fill="#10a37f"
+                      maxBarSize={42}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
+                        dataKey="Capaian"
+                        position="top"
+                        offset={8}
+                        formatter={(val: number) => `${val}%`}
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: "bold",
+                          fill: "#10a37f",
+                        }}
+                      />
+                    </Bar>
+                    <Bar
+                      shape={<TwoDShadowBar />}
+                      dataKey="Target"
+                      name="Target"
+                      fill="#DC2626"
+                      maxBarSize={42}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
+                        dataKey="Target"
+                        position="top"
+                        offset={8}
+                        formatter={(val: number) => `${val}%`}
+                        style={{
+                          fontSize: "10px",
+                          fontWeight: "bold",
+                          fill: "#DC2626",
+                        }}
+                      />
+                    </Bar>
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Comparative Narrative Analysis */}
+            <div className="w-full mt-4 bg-slate-50/70 p-5 md:p-6 rounded-2xl border border-slate-100/80">
+              <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#10a37f] animate-pulse" />
+                Analisa Perbandingan Capaian ({baseShortTag} vs {currShortTag})
+              </h4>
+              <p className="text-sm text-slate-600 leading-relaxed font-medium text-justify">
+                {(() => {
+                  const indTitle =
+                    selectedIndikatorProfile?.indicator_title ||
+                    "Indikator Mutu";
+                  if (
+                    !comparativeChartStats.hasBase &&
+                    !comparativeChartStats.hasCurr
+                  ) {
+                    return `Berdasarkan komparasi ${basePeriodLabel} dan ${currPeriodLabel} pada indikator "${indTitle}", saat ini belum terdapat catatan riwayat input audit pada kedua periode tersebut. Silakan lakukan pengisian pada Menu Input Data untuk melihat evaluasi selisih capaian secara otomatis.`;
+                  }
+                  const diff = comparativeChartStats.delta;
+                  const arah =
+                    diff > 0
+                      ? `mengalami peningkatan sebesar +${diff}%`
+                      : diff < 0
+                        ? `mengalami penurunan sebesar ${diff}%`
+                        : `relatif stabil (selisih 0%)`;
+                  return `Berdasarkan evaluasi komparatif indikator "${indTitle}" di UOBK RSUD Al-Mulk Kota Sukabumi, rata-rata capaian pada ${basePeriodLabel} tercatat sebesar ${comparativeChartStats.baseAvg}%, sedangkan pada ${currPeriodLabel} tercatat sebesar ${comparativeChartStats.currAvg}% (${arah}) terhadap standar target ${formatTarget(selectedIndikatorProfile?.target, selectedIndikatorProfile?.measurement_unit, selectedIndikatorProfile?.reverse)}.`;
+                })()}
               </p>
             </div>
           </div>
@@ -1314,7 +2134,7 @@ export default function Dashboard() {
                       shape={<TwoDShadowBar />}
                       dataKey="Capaian"
                       name="Capaian"
-                      fill="#2563EB"
+                      fill="#10a37f"
                       maxBarSize={48}
                       isAnimationActive={false}
                     >
@@ -1326,7 +2146,7 @@ export default function Dashboard() {
                         style={{
                           fontSize: "12px",
                           fontWeight: "bold",
-                          fill: "#2563EB",
+                          fill: "#10a37f",
                         }}
                       />
                     </Bar>
@@ -1382,9 +2202,8 @@ export default function Dashboard() {
         )}
       </div>
 
-      {/* 3. Patients Safety Incident (IKP) Card - diagram lingkaran saja */}
+      {/* 3. Patients Safety Incident (IKP) Card */}
       <div className="clay-surface p-6 lg:p-10 transition-all duration-300">
-        
         {/* Header IKP */}
         <div className="flex flex-col items-center justify-center text-center mb-8 pb-6 border-b border-gray-100">
           <h2 className="text-xl md:text-2xl font-black text-gray-800 tracking-tight leading-tight">
@@ -1393,20 +2212,190 @@ export default function Dashboard() {
           <h3 className="text-sm md:text-base font-bold text-gray-500 mt-1">
             UOBK RSUD AL-MULK KOTA SUKABUMI
           </h3>
-          <div className="mt-3 bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-full text-xs font-black tracking-wider uppercase border border-emerald-100/50 shadow-sm inline-block">
-            PERIODE : {
-              periodeMode === "Bulanan" ? `BULAN ${selectedBulan.toUpperCase()} ${selectedTahun}` :
-              periodeMode === "Triwulan" ? `${selectedTriwulan.toUpperCase().replace("TRIWULAN 1", "TRIWULAN I").replace("TRIWULAN 2", "TRIWULAN II").replace("TRIWULAN 3", "TRIWULAN III").replace("TRIWULAN 4", "TRIWULAN IV")} TAHUN ${selectedTahun}` :
-              periodeMode === "Semester" ? `${selectedSemester.toUpperCase().replace("SEMESTER 1", "SEMESTER I").replace("SEMESTER 2", "SEMESTER II")} TAHUN ${selectedTahun}` :
-              `TAHUN ${selectedTahun}`
-            }
+          <div className="mt-3 bg-emerald-50 text-[#10a37f] px-4 py-1.5 rounded-full text-xs font-black tracking-wider uppercase border border-[#10a37f]/20 shadow-sm inline-flex items-center gap-1.5">
+            {isCompareMode ? (
+              <>
+                <GitCompare size={13} />
+                <span>
+                  KOMPARASI PERIODE : {basePeriodLabel.toUpperCase()} VS{" "}
+                  {currPeriodLabel.toUpperCase()}
+                </span>
+              </>
+            ) : (
+              <span>
+                PERIODE : {formatPeriodDisplayLabel(currFilterConfig, true)}
+              </span>
+            )}
           </div>
         </div>
 
+        {/* Comparison Summary Strip for IKP */}
+        {isCompareMode && (
+          <div
+            data-testid="ikp-comparison-summary"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-7"
+          >
+            <div className="bg-blue-50/70 border border-blue-200/70 rounded-2xl p-4 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-extrabold text-blue-700 uppercase tracking-wider">
+                  Total Insiden ({baseShortTag})
+                </p>
+                <p className="text-2xl font-black text-slate-800 mt-1 tabular-nums">
+                  {ikpComparisonSummary.totalBase}{" "}
+                  <span className="text-xs font-bold text-slate-500">Kasus</span>
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-blue-100 text-blue-700">
+                <ShieldCheck size={20} />
+              </div>
+            </div>
+
+            <div className="bg-emerald-50/80 border border-[#10a37f]/30 rounded-2xl p-4 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-extrabold text-[#10a37f] uppercase tracking-wider">
+                  Total Insiden ({currShortTag})
+                </p>
+                <p className="text-2xl font-black text-slate-800 mt-1 tabular-nums">
+                  {ikpComparisonSummary.totalCurr}{" "}
+                  <span className="text-xs font-bold text-slate-500">Kasus</span>
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[#10a37f]/15 text-[#10a37f]">
+                <ShieldCheck size={20} />
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between shadow-2xs">
+              <div>
+                <p className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  Selisih Insiden (Δ)
+                </p>
+                <p
+                  className={`text-2xl font-black mt-1 tabular-nums ${
+                    ikpComparisonSummary.totalDelta < 0
+                      ? "text-[#10a37f]"
+                      : ikpComparisonSummary.totalDelta > 0
+                        ? "text-red-600"
+                        : "text-slate-700"
+                  }`}
+                >
+                  {ikpComparisonSummary.totalDelta > 0
+                    ? `+${ikpComparisonSummary.totalDelta}`
+                    : ikpComparisonSummary.totalDelta}{" "}
+                  <span className="text-xs font-bold text-slate-500">Kasus</span>
+                </p>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold border ${
+                  ikpComparisonSummary.totalDelta < 0
+                    ? "bg-emerald-50 text-[#10a37f] border-emerald-200"
+                    : ikpComparisonSummary.totalDelta > 0
+                      ? "bg-red-50 text-red-600 border-red-200"
+                      : "bg-slate-100 text-slate-600 border-slate-200"
+                }`}
+              >
+                {ikpComparisonSummary.totalDelta < 0
+                  ? "Menurun (Membaik)"
+                  : ikpComparisonSummary.totalDelta > 0
+                    ? "Meningkat"
+                    : "Stabil / Nihil"}
+              </span>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white/40 rounded-3xl p-2 md:p-4">
-          {/* Pie chart representation */}
+          {/* Chart representation (Comparative BarChart in compareMode, PieChart in normal mode) */}
           <div className="lg:col-span-7 flex justify-center items-center h-80 md:h-[400px]">
-            {ikpPieData.length === 0 ? (
+            {isCompareMode ? (
+              <div
+                data-testid="ikp-comparison-chart"
+                className="relative w-full h-full shrink-0 flex flex-col justify-center"
+              >
+                <ResponsiveContainer width="100%" height="100%" debounce={50} minWidth={0}>
+                  <ComposedChart
+                    data={ikpComparisonSummary.items}
+                    margin={{ top: 24, right: 16, left: -16, bottom: 8 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 13, fill: "#334155", fontWeight: 800 }}
+                      axisLine={false}
+                      tickLine={false}
+                      dy={8}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fontSize: 11, fill: "#94a3b8", fontWeight: 700 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      formatter={(value: any, name: string) => [
+                        `${value} Kasus`,
+                        name,
+                      ]}
+                      contentStyle={{
+                        borderRadius: "14px",
+                        border: "1px solid #e2e8f0",
+                        boxShadow: "0 10px 30px -10px rgba(0,0,0,0.12)",
+                        fontWeight: 800,
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Legend
+                      verticalAlign="bottom"
+                      align="center"
+                      iconType="circle"
+                      wrapperStyle={{
+                        fontSize: "11px",
+                        fontWeight: 700,
+                        paddingTop: "14px",
+                      }}
+                    />
+                    <Bar
+                      shape={<TwoDShadowBar />}
+                      dataKey="baseVal"
+                      name={`Insiden (${baseShortTag})`}
+                      fill="#3B82F6"
+                      maxBarSize={40}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
+                        dataKey="baseVal"
+                        position="top"
+                        offset={8}
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 800,
+                          fill: "#2563EB",
+                        }}
+                      />
+                    </Bar>
+                    <Bar
+                      shape={<TwoDShadowBar />}
+                      dataKey="currVal"
+                      name={`Insiden (${currShortTag})`}
+                      fill="#10a37f"
+                      maxBarSize={40}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
+                        dataKey="currVal"
+                        position="top"
+                        offset={8}
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: 800,
+                          fill: "#10a37f",
+                        }}
+                      />
+                    </Bar>
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            ) : ikpPieData.length === 0 ? (
               <div className="flex flex-col items-center justify-center p-8 bg-slate-50/50 rounded-[20px] border border-dashed border-slate-200 w-full h-full max-w-md mx-auto">
                 <div className="bg-emerald-50 text-emerald-500 p-4 rounded-full mb-4 shadow-sm">
                   <CheckCircle2 size={32} />
@@ -1554,77 +2543,135 @@ export default function Dashboard() {
           {/* Counts & Legends block */}
           <div className="lg:col-span-5 space-y-4 px-2 md:px-0">
             <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-6 px-1 border-b border-slate-100 pb-3">
-              Data Jumlah Insiden
+              {isCompareMode
+                ? `Perbandingan Kategori Insiden (${baseShortTag} vs ${currShortTag})`
+                : "Data Jumlah Insiden"}
             </h4>
 
             <div className="space-y-3">
-              {[
-                {
-                  name: "KPC",
-                  label: "Kondisi Potensial Cedera",
-                  val: totalIkp.KPC,
-                  color: "#10a37f",
-                },
-                {
-                  name: "KNC",
-                  label: "Kejadian Nyaris Cedera",
-                  val: totalIkp.KNC,
-                  color: "#3b82f6",
-                },
-                {
-                  name: "KTC",
-                  label: "Kejadian Tidak Cedera",
-                  val: totalIkp.KTC,
-                  color: "#eab308",
-                },
-                {
-                  name: "KTD",
-                  label: "Kejadian Tidak Diharapkan",
-                  val: totalIkp.KTD,
-                  color: "#f97316",
-                },
-                {
-                  name: "Sentinel",
-                  label: "Kejadian Sentinel",
-                  val: totalIkp.Sentinel,
-                  color: "#ef4444",
-                },
-              ].map((item) => {
-                 const pct = totalIncidentCount > 0 ? ((item.val / totalIncidentCount) * 100).toFixed(0) : "0";
-                 
-                 return (
-                <div
-                  key={item.name}
-                  className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] transition-all duration-300"
-                >
-                  <div className="flex items-center gap-3">
+              {isCompareMode
+                ? ikpComparisonSummary.items.map((item) => (
                     <div
-                      className="w-4 h-4 rounded-full flex-shrink-0 shadow-inner"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <div className="flex flex-col">
-                      <span className="text-sm font-black text-slate-800 flex items-center gap-2">
-                        {item.name}
-                        {item.val > 0 && <span className="bg-slate-100 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-bold">{pct}%</span>}
-                      </span>
-                      {item.label && (
-                        <span className="text-xs text-slate-500 font-medium">
-                          {item.label}
+                      key={item.name}
+                      className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] transition-all duration-300"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-4 h-4 rounded-full flex-shrink-0 shadow-inner"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <div className="flex flex-col">
+                          <span className="text-sm font-black text-slate-800">
+                            {item.name}
+                          </span>
+                          <span className="text-xs text-slate-500 font-medium">
+                            {item.label}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 self-start sm:self-auto">
+                        <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70 text-xs font-extrabold tabular-nums">
+                          {baseShortTag}: {item.baseVal}
                         </span>
-                      )}
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#10a37f] border border-[#10a37f]/25 text-xs font-extrabold tabular-nums">
+                          {currShortTag}: {item.currVal}
+                        </span>
+                        <span
+                          className={`px-2 py-1 rounded-lg text-[11px] font-black tabular-nums border ${
+                            item.delta < 0
+                              ? "bg-emerald-50 text-[#10a37f] border-emerald-200"
+                              : item.delta > 0
+                                ? "bg-red-50 text-red-600 border-red-200"
+                                : "bg-slate-50 text-slate-500 border-slate-200"
+                          }`}
+                        >
+                          {item.delta > 0 ? `+${item.delta}` : item.delta}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  {item.val > 0 ? (
-                     <span className="text-sm font-bold text-white px-3 py-1.5 rounded-xl text-center min-w-[3rem] shadow-sm self-start sm:self-auto" style={{ backgroundColor: item.color }}>
-                       {item.val} <span className="text-[10px] font-medium opacity-90 hidden sm:inline">Kasus</span>
-                     </span>
-                  ) : (
-                     <span className="text-sm font-bold text-slate-400 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100 text-center min-w-[3rem] self-start sm:self-auto">
-                       0
-                     </span>
-                  )}
-                </div>
-              )})}
+                  ))
+                : [
+                    {
+                      name: "KPC",
+                      label: "Kondisi Potensial Cedera",
+                      val: totalIkp.KPC,
+                      color: "#10a37f",
+                    },
+                    {
+                      name: "KNC",
+                      label: "Kejadian Nyaris Cedera",
+                      val: totalIkp.KNC,
+                      color: "#3b82f6",
+                    },
+                    {
+                      name: "KTC",
+                      label: "Kejadian Tidak Cedera",
+                      val: totalIkp.KTC,
+                      color: "#eab308",
+                    },
+                    {
+                      name: "KTD",
+                      label: "Kejadian Tidak Diharapkan",
+                      val: totalIkp.KTD,
+                      color: "#f97316",
+                    },
+                    {
+                      name: "Sentinel",
+                      label: "Kejadian Sentinel",
+                      val: totalIkp.Sentinel,
+                      color: "#ef4444",
+                    },
+                  ].map((item) => {
+                    const pct =
+                      totalIncidentCount > 0
+                        ? ((item.val / totalIncidentCount) * 100).toFixed(0)
+                        : "0";
+
+                    return (
+                      <div
+                        key={item.name}
+                        className="group flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white hover:bg-slate-50 p-3.5 rounded-2xl border border-slate-100 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)] transition-all duration-300"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="w-4 h-4 rounded-full flex-shrink-0 shadow-inner"
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <div className="flex flex-col">
+                            <span className="text-sm font-black text-slate-800 flex items-center gap-2">
+                              {item.name}
+                              {item.val > 0 && (
+                                <span className="bg-slate-100 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-bold">
+                                  {pct}%
+                                </span>
+                              )}
+                            </span>
+                            {item.label && (
+                              <span className="text-xs text-slate-500 font-medium">
+                                {item.label}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {item.val > 0 ? (
+                          <span
+                            className="text-sm font-bold text-white px-3 py-1.5 rounded-xl text-center min-w-[3rem] shadow-sm self-start sm:self-auto"
+                            style={{ backgroundColor: item.color }}
+                          >
+                            {item.val}{" "}
+                            <span className="text-[10px] font-medium opacity-90 hidden sm:inline">
+                              Kasus
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-sm font-bold text-slate-400 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-100 text-center min-w-[3rem] self-start sm:self-auto">
+                            0
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
             </div>
           </div>
         </div>
@@ -1632,10 +2679,30 @@ export default function Dashboard() {
         {/* Automatic Analysis Section */}
         <div className="mt-8 bg-slate-50/70 p-5 md:p-6 rounded-2xl border border-slate-100/80">
           <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Analisa Data Insiden Keselamatan Pasien
+            <span className="w-2 h-2 rounded-full bg-[#10a37f] animate-pulse" />
+            {isCompareMode
+              ? `Analisa Perbandingan Insiden Keselamatan Pasien (${baseShortTag} vs ${currShortTag})`
+              : "Analisa Data Insiden Keselamatan Pasien"}
           </h4>
           <p className="text-sm text-slate-600 leading-relaxed font-medium text-justify">
             {(() => {
+              if (isCompareMode) {
+                if (
+                  ikpComparisonSummary.totalBase === 0 &&
+                  ikpComparisonSummary.totalCurr === 0
+                ) {
+                  return `Berdasarkan komparasi laporan Insiden Keselamatan Pasien (IKP) antara ${basePeriodLabel} dan ${currPeriodLabel}, tercatat 0 laporan insiden (Laporan Nihil) pada kedua periode tersebut. Kondisi lingkungan pelayanan klinis di UOBK RSUD Al-Mulk Kota Sukabumi terpantau aman dan terkendali.`;
+                }
+                const diff = ikpComparisonSummary.totalDelta;
+                const diffText =
+                  diff < 0
+                    ? `mengalami penurunan sebanyak ${Math.abs(diff)} kasus (membaik)`
+                    : diff > 0
+                      ? `mengalami kenaikan sebanyak +${diff} kasus`
+                      : `tetap stabil dengan jumlah kasus yang sama`;
+                return `Berdasarkan evaluasi komparatif Insiden Keselamatan Pasien (IKP) antara ${basePeriodLabel} (${ikpComparisonSummary.totalBase} kasus) dan ${currPeriodLabel} (${ikpComparisonSummary.totalCurr} kasus), total insiden tercatat ${diffText}. Pemantauan pelaporan KPC, KNC, KTC, KTD, dan Sentinel terus dilakukan secara berkala untuk memperkuat budaya keselamatan pasien.`;
+              }
+
               if (totalIncidentCount === 0) {
                 return `Tidak terdapat laporan insiden keselamatan pasien pada ${periodeMode === "Bulanan" ? `bulan ${selectedBulan.toLowerCase()} ${selectedTahun}` : periodeMode === "Triwulan" ? `periode ${selectedTriwulan.toLowerCase().replace("triwulan 1", "triwulan I").replace("triwulan 2", "triwulan II").replace("triwulan 3", "triwulan III").replace("triwulan 4", "triwulan IV")} ${selectedTahun}` : periodeMode === "Semester" ? `periode ${selectedSemester.toLowerCase().replace("semester 1", "semester I").replace("semester 2", "semester II")} ${selectedTahun}` : `tahun ${selectedTahun}`}. Kondisi lingkungan klinis terpantau aman.`;
               }

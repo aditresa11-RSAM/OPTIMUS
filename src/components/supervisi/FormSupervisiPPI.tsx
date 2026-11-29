@@ -245,19 +245,19 @@ export default function FormSupervisiPPI({ onBack, onViewRiwayat }: FormSupervis
         <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm">
           <button 
             onClick={() => setActiveTab('form')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'form' ? 'bg-[#007A4D] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'form' ? 'bg-[#10a37f] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
           >
             Checklist
           </button>
           <button 
             onClick={() => setActiveTab('dashboard')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'dashboard' ? 'bg-[#007A4D] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'dashboard' ? 'bg-[#10a37f] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
           >
             Dashboard Ringkasan
           </button>
           <button 
             onClick={() => setActiveTab('history')}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'history' ? 'bg-[#007A4D] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'history' ? 'bg-[#10a37f] text-white' : 'text-slate-600 hover:bg-slate-50'}`}
           >
             Riwayat
           </button>
@@ -466,7 +466,7 @@ export default function FormSupervisiPPI({ onBack, onViewRiwayat }: FormSupervis
            </button>
            <button 
              onClick={handleSave}
-             className="flex items-center gap-2 px-8 py-3 bg-[#007A4D] text-white font-bold rounded-xl hover:bg-[#005F3A] shadow-lg shadow-emerald-500/30 transition-all"
+             className="flex items-center gap-2 px-8 py-3 bg-[#10a37f] text-white font-bold rounded-xl hover:bg-[#0e8f6e] shadow-lg shadow-emerald-500/30 transition-all"
            >
               <Save size={18} />
               Simpan & Lanjutkan
@@ -560,7 +560,7 @@ export default function FormSupervisiPPI({ onBack, onViewRiwayat }: FormSupervis
                        <XAxis dataKey="name" angle={-45} textAnchor="end" tick={{ fontSize: 11, fill: '#64748b' }} interval={0} />
                        <YAxis tick={{ fontSize: 11, fill: '#64748b' }} domain={[0, 100]} />
                        <RechartsTooltip cursor={{ fill: '#f8fafc' }} />
-                       <Bar dataKey="Kepatuhan" fill="#007A4D" radius={[4, 4, 0, 0]} maxBarSize={50} />
+                       <Bar dataKey="Kepatuhan" fill="#10a37f" radius={[4, 4, 0, 0]} maxBarSize={50} />
                      </BarChart>
                    </ResponsiveContainer>
                  </div>

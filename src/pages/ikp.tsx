@@ -195,10 +195,10 @@ export default function IKP() {
           {/* Left Side: Real Vector Typography & Description with Accent Bar */}
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
             {/* Vertical Green Accent Bar */}
-            <div className="w-1.5 self-stretch bg-gradient-to-b from-[#10a37f] via-[#059669] to-[#007A4D] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
 
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
-              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#007A4D] tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
                 Insiden Keselamatan Pasien (IKP)
               </h1>
 
@@ -247,7 +247,7 @@ export default function IKP() {
           {!showInput ? (
             <button
               onClick={() => setShowInput(true)}
-              className="flex items-center gap-2 bg-[#007A4D] hover:bg-[#00603B] text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-xs hover:shadow-md transition-all cursor-pointer"
+              className="flex items-center gap-2 bg-[#10a37f] hover:bg-[#0e8f6e] text-white px-5 py-2.5 rounded-xl font-bold text-xs shadow-xs hover:shadow-md transition-all cursor-pointer"
             >
               <Plus size={16} strokeWidth={3} />
               Input Data IKP

@@ -54,10 +54,10 @@ export default function Sidebar() {
       {/* Desktop Sidebar */}
       <aside
         id="main-sidebar"
-        className={`hidden md:flex fixed inset-y-0 left-0 z-50 ${sidebarMinimized ? 'w-20' : 'w-64'} bg-gradient-to-b from-[#007A4D] to-[#005F3A] text-white flex-col justify-between border-r border-[#005F3A]/50 shadow-[4px_0_24px_rgba(0,122,77,0.15)] transition-all duration-300 font-sans`}
+        className={`hidden md:flex fixed inset-y-0 left-0 z-50 ${sidebarMinimized ? 'w-20' : 'w-64'} bg-[#10a37f] text-white flex-col justify-between border-r border-[#0e8f6e]/60 shadow-[4px_0_24px_rgba(16,163,127,0.18)] transition-all duration-300 font-sans`}
       >
         {/* Header & Logo */}
-        <div className={`relative h-[88px] flex items-center ${sidebarMinimized ? 'justify-center px-2' : 'px-4'} border-b border-[#005F3A]/30 bg-white/5 backdrop-blur-sm transition-all duration-300 w-full`}>
+        <div className={`relative h-[88px] flex items-center ${sidebarMinimized ? 'justify-center px-2' : 'px-4'} border-b border-[#0e8f6e]/50 bg-white/5 backdrop-blur-sm transition-all duration-300 w-full`}>
           <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#f59e0b] via-[#ded92d] to-[#f59e0b] shadow-[0_2px_15px_rgba(222,217,45,0.8)] z-40" />
           <div className={`flex items-center ${sidebarMinimized ? 'justify-center' : 'gap-3'} w-full min-w-0 transition-all duration-300`}>
             <div className="h-10 w-10 rounded-xl bg-white border border-emerald-500/10 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-lg p-0.5">
@@ -69,7 +69,7 @@ export default function Sidebar() {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <Hospital weight="duotone" className="text-emerald-600 h-5 w-5" />
+                <Hospital weight="duotone" className="text-[#10a37f] h-5 w-5" />
               )}
             </div>
             {!sidebarMinimized && (
@@ -77,7 +77,7 @@ export default function Sidebar() {
                 <span className="font-extrabold text-[15px] tracking-tight text-white leading-tight truncate drop-shadow-sm">
                   UOBK RSUD AL-MULK
                 </span>
-                <span className="text-[12.5px] font-bold leading-none mt-1 text-[#ded92d] drop-shadow-sm">
+                <span className="text-[12.5px] font-bold leading-none mt-1 text-[#f3ed59] drop-shadow-sm">
                   Kota Sukabumi
                 </span>
               </div>
@@ -97,12 +97,12 @@ export default function Sidebar() {
                 onClick={() => setCurrentPath(item.path)}
                 className={`group relative flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ease-in-out select-none overflow-hidden ${
                   isActive
-                    ? "bg-white/[0.07] text-[#ded92d] font-bold shadow-[0_4px_12px_rgba(0,30,15,0.3),0_1px_3px_rgba(0,0,0,0.15)] border border-white/10"
-                    : "text-emerald-50/80 hover:text-white hover:bg-white/5 border border-transparent"
+                    ? "bg-white/[0.12] text-[#f3ed59] font-bold shadow-[0_4px_12px_rgba(0,30,15,0.22),0_1px_3px_rgba(0,0,0,0.12)] border border-white/15"
+                    : "text-white hover:text-white hover:bg-white/10 border border-transparent"
                 }`}
               >
                 {isActive && (
-                  <div className="absolute left-0 top-[18%] bottom-[18%] w-[3px] rounded-r-md bg-gradient-to-b from-[#ded92d] to-[#f59e0b] shadow-[0_0_10px_rgba(222,217,45,0.7)]"></div>
+                  <div className="absolute left-0 top-[18%] bottom-[18%] w-[3px] rounded-r-md bg-gradient-to-b from-[#f3ed59] to-[#f59e0b] shadow-[0_0_10px_rgba(243,237,89,0.7)]"></div>
                 )}
                 <motion.div
                   animate={isActive ? { y: [0, -2, 0] } : { y: 0 }}
@@ -111,7 +111,7 @@ export default function Sidebar() {
                       ? { repeat: Infinity, duration: 2.2, ease: "easeInOut" }
                       : undefined
                   }
-                  className={`flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 opacity-90 ${
+                  className={`flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 ${
                     sidebarMinimized ? "mx-auto" : ""
                   }`}
                 >
@@ -119,13 +119,13 @@ export default function Sidebar() {
                     weight="duotone"
                     className={`h-5 w-5 transition-colors duration-200 ${
                       isActive
-                        ? "text-[#ded92d] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
+                        ? "text-[#f3ed59] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
                         : "text-white"
                     }`}
                   />
                 </motion.div>
                 {!sidebarMinimized && (
-                  <span className="transition-opacity duration-300">
+                  <span className={`transition-opacity duration-300 ${isActive ? "text-[#f3ed59]" : "text-white"}`}>
                     {item.name}
                   </span>
                 )}
@@ -135,7 +135,7 @@ export default function Sidebar() {
         </nav>
 
         {/* User Information Profile Footer */}
-        <div className={`p-4 border-t border-[#005F3A]/40 bg-black/10 backdrop-blur-sm flex flex-col gap-3 ${sidebarMinimized ? 'items-center' : ''}`}>
+        <div className={`p-4 border-t border-[#0e8f6e]/50 bg-black/10 backdrop-blur-sm flex flex-col gap-3 ${sidebarMinimized ? 'items-center' : ''}`}>
           <div className={`flex items-center ${sidebarMinimized ? 'justify-center' : 'gap-3'} w-full`}>
             <div className="h-10 w-10 rounded-[14px] bg-white/10 flex items-center justify-center border border-white/10 shadow-sm shrink-0">
               <UserCircle weight="duotone" className="h-6 w-6 text-emerald-50" />
@@ -148,7 +148,7 @@ export default function Sidebar() {
                 >
                   Pengguna
                 </span>
-                <span className="text-emerald-100/80 truncate" style={{ color: "#ded92d", fontWeight: "bold", fontSize: "13px" }}>Tim Mutu RS</span>
+                <span className="text-emerald-100/80 truncate" style={{ color: "#f3ed59", fontWeight: "bold", fontSize: "13px" }}>Tim Mutu RS</span>
               </div>
             )}
           </div>
@@ -167,8 +167,8 @@ export default function Sidebar() {
                   }}
                   className="flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-white/10 hover:bg-white/20 active:bg-white/5 border border-white/10 hover:border-white/20 text-white text-xs font-bold rounded-[14px] shadow-sm transition-all duration-200 cursor-pointer select-none"
                 >
-                  <SignOut weight="duotone" className="h-4 w-4" style={{ color: "#ded92d" }} />
-                  <span style={{ color: "#ded92d" }}>Keluar</span>
+                  <SignOut weight="duotone" className="h-4 w-4" style={{ color: "#f3ed59" }} />
+                  <span style={{ color: "#f3ed59" }}>Keluar</span>
                 </Link>
               </motion.div>
             )}
@@ -185,7 +185,7 @@ export default function Sidebar() {
       </aside>
 
       {/* Mobile Bottom Horizontal Slider Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#007A4D] border-t border-[#005F3A]/50 shadow-[0_-10px_20px_rgba(0,0,0,0.1)] pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#10a37f] border-t border-[#0e8f6e]/60 shadow-[0_-10px_20px_rgba(0,0,0,0.1)] pb-safe">
         <div className="flex items-center overflow-x-auto px-2 py-2 gap-1.5 scrollbar-hide snap-x">
           {menuItems.map((item) => {
             const isActive = currentPath === item.path;
@@ -197,8 +197,8 @@ export default function Sidebar() {
                 onClick={() => setCurrentPath(item.path)}
                 className={`group snap-center shrink-0 flex flex-col items-center justify-center min-w-[76px] px-2 py-2 rounded-xl transition-all select-none ${
                   isActive
-                    ? "text-[#ded92d] bg-white/[0.07] font-bold shadow-[0_3px_8px_rgba(0,30,15,0.3),0_1px_2px_rgba(0,0,0,0.15)] border border-white/10"
-                    : "text-emerald-50/80 hover:bg-white/5 hover:text-white border border-transparent"
+                    ? "text-[#f3ed59] bg-white/[0.07] font-bold shadow-[0_3px_8px_rgba(0,30,15,0.3),0_1px_2px_rgba(0,0,0,0.15)] border border-white/10"
+                    : "text-white hover:bg-white/10 hover:text-white border border-transparent"
                 }`}
               >
                 <div className="flex items-center justify-center mb-1 transition-transform group-hover:-translate-y-0.5">
@@ -206,14 +206,14 @@ export default function Sidebar() {
                     weight="duotone"
                     className={`h-5 w-5 ${
                       isActive
-                        ? "text-[#ded92d] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
+                        ? "text-[#f3ed59] drop-shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
                         : "text-white"
                     }`}
                   />
                 </div>
                 <span
                   className={`text-[10px] text-center leading-tight ${
-                    isActive ? "font-bold text-[#ded92d]" : "font-semibold"
+                    isActive ? "font-bold text-[#f3ed59]" : "font-semibold text-white"
                   }`}
                 >
                   {item.name}

@@ -1,14 +1,4 @@
-import React, { useMemo, useState } from "react";
-import {
-  Sparkles,
-  Edit3,
-  Check,
-  X,
-  ExternalLink,
-  Loader2,
-  FileText,
-  ArrowRight,
-} from "lucide-react";
+import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { OfficialReportModel, SpmIndicatorBlock, fmtPct } from "./laporanAggregation";
 import { DEFAULT_SAPRAS_TIM_MUTU, RawatInapStatItem } from "./RiskRegisterDefaults";
 import {
@@ -19,6 +9,13 @@ import {
   IkpGroupedBarChart,
 } from "./LaporanCharts";
 import { AiNarrativeResult } from "@/pages/api/ai-laporan";
+import { ReportFloatingControlBar } from "./ReportFloatingControlBar";
+import {
+  ReportPageLayoutMode,
+  clampReportZoom,
+  stepReportZoom,
+  computeFitReportZoom,
+} from "./reportViewerZoom";
 
 export type ReportChapterFilter =
   | "ALL"
@@ -84,15 +81,22 @@ const F4Page: React.FC<{
     data-page-label={pageLabel || "COVER"}
     className={
       isCover
-        ? "official-f4-page official-cover-page bg-white text-slate-900 shadow-[0_10px_32px_rgba(15,23,42,0.14)] border border-slate-300/80 mx-auto mb-8 relative overflow-hidden"
-        : "official-f4-page bg-white text-slate-900 shadow-[0_10px_32px_rgba(15,23,42,0.12)] border border-slate-300/80 mx-auto mb-8 relative flex flex-col justify-between"
+        ? "official-f4-page official-cover-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.12)] border border-slate-200/90 relative overflow-hidden"
+        : "official-f4-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.10)] border border-slate-200/90 relative flex flex-col justify-between"
     }
   >
     {isCover ? (
       children
     ) : (
       <>
-        <div className="official-f4-body flex-1">{children}</div>
+        <div
+          className="official-f4-body flex-1 outline-none cursor-text"
+          contentEditable
+          suppressContentEditableWarning
+          spellCheck={false}
+        >
+          {children}
+        </div>
         {pageLabel && (
           <footer className="official-f4-footer mt-5 pt-2 border-t border-slate-300/80 flex items-center justify-between text-[10px] text-slate-600 select-none">
             <span>Laporan Terintegrasi PMKP — UOBK RSUD Al-Mulk Kota Sukabumi</span>
@@ -122,123 +126,26 @@ const NarrativeEditorBlock: React.FC<{
   analisa: string;
   rekomendasi: string[];
   rekomendasiLabel?: string;
-  generatingKey: string | null;
-  onGenerateAi: (key: string) => void;
-  onSaveManual: (key: string, val: AiNarrativeResult) => void;
+  generatingKey?: string | null;
+  onGenerateAi?: (key: string) => void;
+  onSaveManual?: (key: string, val: AiNarrativeResult) => void;
 }> = ({
-  itemKey,
   analisa,
   rekomendasi,
   rekomendasiLabel = "Rekomendasi :",
-  generatingKey,
-  onGenerateAi,
-  onSaveManual,
 }) => {
-  const [editing, setEditing] = useState(false);
-  const [draftAnalisa, setDraftAnalisa] = useState(analisa);
-  const [draftRekom, setDraftRekom] = useState(rekomendasi.join("\n"));
-
-  const isBusy = generatingKey === itemKey || generatingKey === "__ALL__";
-
-  const startEdit = () => {
-    setDraftAnalisa(analisa);
-    setDraftRekom(rekomendasi.join("\n"));
-    setEditing(true);
-  };
-
-  const saveEdit = () => {
-    const lines = draftRekom
-      .split(/\r?\n/)
-      .map((s) => s.replace(/^[-•\d.)\s]+/, "").trim())
-      .filter(Boolean);
-    onSaveManual(itemKey, {
-      analisa: draftAnalisa.trim(),
-      rekomendasi: lines.length > 0 ? lines : rekomendasi,
-    });
-    setEditing(false);
-  };
-
   return (
     <div className="mt-2.5 text-[12pt] leading-[1.5] text-justify bg-slate-50/60 print:bg-transparent rounded-md p-2.5 print:p-0 border border-slate-200/80 print:border-0">
-      <div className="flex items-center justify-between gap-2 mb-1">
+      <div className="mb-1">
         <span className="font-bold text-slate-900">Analisa :</span>
-        <div className="flex items-center gap-1.5 print:hidden font-sans">
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => onGenerateAi(itemKey)}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors cursor-pointer disabled:opacity-50"
-            title="Buat ulang narasi Analisa & Rekomendasi berbasis AI sesuai standar mutu RS"
-          >
-            {isBusy ? <Loader2 size={10} className="animate-spin" /> : <Sparkles size={10} />}
-            <span>{isBusy ? "Memproses AI..." : "Analisis AI"}</span>
-          </button>
-          {!editing && (
-            <button
-              type="button"
-              onClick={startEdit}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
-              title="Sunting manual narasi analisa & rekomendasi"
-            >
-              <Edit3 size={10} />
-              <span>Edit</span>
-            </button>
-          )}
-        </div>
       </div>
-
-      {editing ? (
-        <div className="space-y-2 font-sans print:hidden mt-1.5">
-          <div>
-            <label className="block text-[10.5px] font-bold text-slate-600 mb-0.5">
-              Narasi Analisa
-            </label>
-            <textarea
-              rows={4}
-              value={draftAnalisa}
-              onChange={(e) => setDraftAnalisa(e.target.value)}
-              className="w-full text-[11px] p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[10.5px] font-bold text-slate-600 mb-0.5">
-              Butir Rekomendasi / Tindak Lanjut (1 baris per poin)
-            </label>
-            <textarea
-              rows={4}
-              value={draftRekom}
-              onChange={(e) => setDraftRekom(e.target.value)}
-              className="w-full text-[11px] p-2 border border-slate-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
-            />
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700"
-            >
-              <X size={12} /> Batal
-            </button>
-            <button
-              type="button"
-              onClick={saveEdit}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              <Check size={12} /> Simpan Narasi
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <p className="mb-1.5 text-slate-800">{analisa}</p>
-          <p className="font-bold text-slate-900 mb-0.5">{rekomendasiLabel}</p>
-          <ol className="list-decimal pl-5 space-y-0.5 text-slate-800">
-            {rekomendasi.map((rek, idx) => (
-              <li key={idx}>{rek}</li>
-            ))}
-          </ol>
-        </>
-      )}
+      <p className="mb-1.5 text-slate-800">{analisa}</p>
+      <p className="font-bold text-slate-900 mb-0.5">{rekomendasiLabel}</p>
+      <ol className="list-decimal pl-5 space-y-0.5 text-slate-800">
+        {rekomendasi.map((rek, idx) => (
+          <li key={idx}>{rek}</li>
+        ))}
+      </ol>
     </div>
   );
 };
@@ -268,27 +175,96 @@ export default function OfficialMutuReport({
   signatures,
   onGenerateSingleAi,
   onSaveManualNarrative,
-  onUpdateRawatInapStats,
-  onUpdateSignatures,
-  onInspectIndicator,
-  onRequestChapter,
 }: OfficialMutuReportProps) {
   const { period } = model;
-  const [editingRanap, setEditingRanap] = useState(false);
-  const [ranapDraft, setRanapDraft] = useState<RawatInapStatItem[]>(model.rawatInapStats);
-  const [editingSig, setEditingSig] = useState(false);
-  const [sigDraft, setSigDraft] = useState<ReportSignatures>(signatures);
-  const [jumpPageInput, setJumpPageInput] = useState("");
 
-  const handleSaveRanap = () => {
-    onUpdateRawatInapStats(ranapDraft);
-    setEditingRanap(false);
-  };
+  // Document viewer controls: 2-page side-by-side spread by default, smooth zoom, & fullscreen
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const [layoutMode, setLayoutMode] = useState<ReportPageLayoutMode>("double");
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [zoom, setZoom] = useState<number>(60);
+  const manualZoomRef = useRef<boolean>(false);
 
-  const handleSaveSignatures = () => {
-    onUpdateSignatures(sigDraft);
-    setEditingSig(false);
-  };
+  const getFitZoomForCurrentWidth = useCallback(
+    (mode: ReportPageLayoutMode, fullscreenOverride?: boolean) => {
+      const fs = fullscreenOverride ?? isFullscreen;
+      const width = fs
+        ? typeof window !== "undefined"
+          ? window.innerWidth
+          : 1440
+        : viewerRef.current?.clientWidth ||
+          (typeof window !== "undefined" ? Math.min(window.innerWidth - 280, 1240) : 1120);
+      return computeFitReportZoom(width, mode);
+    },
+    [isFullscreen],
+  );
+
+  // Sync optimal fit zoom on mount and viewport resize (unless user manually adjusted zoom)
+  useEffect(() => {
+    const syncFitZoom = () => {
+      if (manualZoomRef.current) return;
+      setZoom(getFitZoomForCurrentWidth(layoutMode));
+    };
+    syncFitZoom();
+    window.addEventListener("resize", syncFitZoom);
+    return () => window.removeEventListener("resize", syncFitZoom);
+  }, [layoutMode, isFullscreen, getFitZoomForCurrentWidth]);
+
+  // Escape key exits fullscreen & lock background body scroll while fullscreen is open
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsFullscreen(false);
+        manualZoomRef.current = false;
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isFullscreen]);
+
+  const handleChangeLayoutMode = useCallback(
+    (nextMode: ReportPageLayoutMode) => {
+      manualZoomRef.current = false;
+      setLayoutMode(nextMode);
+      setZoom(getFitZoomForCurrentWidth(nextMode));
+    },
+    [getFitZoomForCurrentWidth],
+  );
+
+  const handleToggleFullscreen = useCallback(() => {
+    manualZoomRef.current = false;
+    setIsFullscreen((prev) => {
+      const next = !prev;
+      setZoom(getFitZoomForCurrentWidth(layoutMode, next));
+      return next;
+    });
+  }, [layoutMode, getFitZoomForCurrentWidth]);
+
+  const handleZoomIn = useCallback(() => {
+    manualZoomRef.current = true;
+    setZoom((prev) => stepReportZoom(prev, "in"));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    manualZoomRef.current = true;
+    setZoom((prev) => stepReportZoom(prev, "out"));
+  }, []);
+
+  const handleChangeZoom = useCallback((nextZoom: number) => {
+    manualZoomRef.current = true;
+    setZoom(clampReportZoom(nextZoom));
+  }, []);
+
+  const handleResetView = useCallback(() => {
+    manualZoomRef.current = false;
+    setZoom(getFitZoomForCurrentWidth(layoutMode));
+  }, [layoutMode, getFitZoomForCurrentWidth]);
 
   // =========================================================================
   // BUILD ALL INDIVIDUAL F4 BODY PAGES (1..N) — ZERO MERGED PAGES!
@@ -1574,21 +1550,10 @@ export default function OfficialMutuReport({
       group: "BAB_5_INM",
       content: (
         <div className="space-y-3.5 text-justify text-[12pt] leading-[1.5]">
-          <div className="flex items-center justify-between gap-2 border-b-2 border-slate-900 pb-1.5">
+          <div className="border-b-2 border-slate-900 pb-1.5">
             <h3 className="font-bold uppercase text-[12pt]">
               5.2 Realisasi Indikator Pelayanan Rawat Inap Rumah Sakit
             </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setRanapDraft(model.rawatInapStats);
-                setEditingRanap(!editingRanap);
-              }}
-              className="print:hidden font-sans inline-flex items-center gap-1 px-2.5 py-1 rounded text-[10.5px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer shrink-0"
-            >
-              <Edit3 size={11} />
-              <span>{editingRanap ? "Tutup Edit" : "Edit BOR/AVLOS/TOI"}</span>
-            </button>
           </div>
 
           <p className="text-center font-bold text-[11.5pt]">
@@ -1606,57 +1571,18 @@ export default function OfficialMutuReport({
               </tr>
             </thead>
             <tbody>
-              {(editingRanap ? ranapDraft : model.rawatInapStats).map((r, idx) => (
+              {model.rawatInapStats.map((r) => (
                 <tr key={r.key}>
                   <td className="border border-slate-900 px-2 py-2 text-center">{r.no}</td>
                   <td className="border border-slate-900 px-3 py-2 text-left">{r.indikator}</td>
                   <td className="border border-slate-900 px-3 py-2 text-center">{r.standar}</td>
                   <td className="border border-slate-900 px-3 py-2 text-center font-semibold">
-                    {editingRanap ? (
-                      <div className="flex items-center gap-1 justify-center font-sans">
-                        <input
-                          type="text"
-                          value={r.capaian}
-                          onChange={(e) => {
-                            const next = [...ranapDraft];
-                            next[idx] = { ...next[idx], capaian: e.target.value };
-                            setRanapDraft(next);
-                          }}
-                          className="w-20 px-1.5 py-0.5 text-xs border border-slate-300 rounded text-center"
-                        />
-                        <label className="text-[10px] flex items-center gap-0.5 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={r.tercapai}
-                            onChange={(e) => {
-                              const next = [...ranapDraft];
-                              next[idx] = { ...next[idx], tercapai: e.target.checked };
-                              setRanapDraft(next);
-                            }}
-                          />
-                          <span>OK</span>
-                        </label>
-                      </div>
-                    ) : (
-                      r.capaian
-                    )}
+                    {r.capaian}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-
-          {editingRanap && (
-            <div className="flex justify-end print:hidden font-sans">
-              <button
-                type="button"
-                onClick={handleSaveRanap}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-              >
-                <Check size={13} /> Simpan Indikator Rawat Inap
-              </button>
-            </div>
-          )}
 
           <p className="indent-8 pt-1">
             Berdasarkan tabel di atas diketahui bahwa realisasi indikator pelayanan rawat inap rumah
@@ -1713,20 +1639,10 @@ export default function OfficialMutuReport({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2">
+            <div>
               <h4 className="font-bold text-[12pt] text-slate-900">
                 {idx + 1}. {inm.title}
               </h4>
-              {onInspectIndicator && (
-                <button
-                  type="button"
-                  onClick={() => onInspectIndicator(inm.key, inm.title, "INM")}
-                  className="print:hidden font-sans inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700 hover:text-emerald-900 cursor-pointer shrink-0"
-                >
-                  <span>Rincian Input ({inm.participatingUnits.length} Unit)</span>
-                  <ExternalLink size={10} />
-                </button>
-              )}
             </div>
 
             <p className="text-[11.5pt] font-bold text-slate-900">
@@ -3250,19 +3166,8 @@ export default function OfficialMutuReport({
       group: "BAB_6",
       content: (
         <div className="space-y-4 text-justify text-[12pt] leading-[1.5]">
-          <div className="flex items-center justify-between gap-2">
+          <div>
             <h3 className="font-bold uppercase text-[12pt]">6.2 Rekomendasi</h3>
-            <button
-              type="button"
-              onClick={() => {
-                setSigDraft(signatures);
-                setEditingSig(!editingSig);
-              }}
-              className="print:hidden font-sans inline-flex items-center gap-1 px-2.5 py-1 rounded text-[10.5px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer"
-            >
-              <Edit3 size={11} />
-              <span>{editingSig ? "Tutup Edit Pejabat" : "Edit Nama Penandatangan"}</span>
-            </button>
           </div>
 
           <p>
@@ -3288,59 +3193,6 @@ export default function OfficialMutuReport({
             <li>Melaksanakan audit medik dan audit klinik secara komprehensif;</li>
             <li>Meningkatkan implementasi budaya keselamatan.</li>
           </ol>
-
-          {editingSig && (
-            <div className="print:hidden font-sans p-3 bg-emerald-50/70 border border-emerald-200 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700">Jabatan Pimpinan RS</label>
-                <input
-                  type="text"
-                  value={sigDraft.direkturTitle}
-                  onChange={(e) => setSigDraft({ ...sigDraft, direkturTitle: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
-                />
-                <label className="block font-bold text-slate-700">Nama Direktur</label>
-                <input
-                  type="text"
-                  value={sigDraft.direkturName}
-                  onChange={(e) => setSigDraft({ ...sigDraft, direkturName: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700">Jabatan Pemilik / Dinkes</label>
-                <input
-                  type="text"
-                  value={sigDraft.dinkesTitle}
-                  onChange={(e) => setSigDraft({ ...sigDraft, dinkesTitle: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
-                />
-                <label className="block font-bold text-slate-700">Nama Kepala Dinas Kesehatan</label>
-                <input
-                  type="text"
-                  value={sigDraft.dinkesName}
-                  onChange={(e) => setSigDraft({ ...sigDraft, dinkesName: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded bg-white"
-                />
-              </div>
-              <div className="sm:col-span-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingSig(false)}
-                  className="px-3 py-1 rounded bg-slate-200 text-slate-700 font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveSignatures}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded bg-emerald-600 text-white font-bold"
-                >
-                  <Check size={12} /> Simpan Pejabat
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Lembar Rekomendasi Pimpinan (Persis halaman penutup dokumen resmi) */}
           <div className="pt-4 space-y-5">
@@ -3404,70 +3256,29 @@ export default function OfficialMutuReport({
   }, [
     model,
     period,
-    editingRanap,
-    ranapDraft,
-    editingSig,
-    sigDraft,
     signatures,
     generatingKey,
     onGenerateSingleAi,
     onSaveManualNarrative,
-    onInspectIndicator,
   ]);
 
   // =========================================================================
   // AUTO-COMPUTE EXACT SINGLE PAGE NUMBERS FOR DAFTAR ISI / TABEL / GRAFIK
   // =========================================================================
-  const { anchorPageMap, anchorDomIdMap } = useMemo(() => {
+  const { anchorPageMap } = useMemo(() => {
     const pageMap: Record<string, number> = {};
-    const domMap: Record<string, string> = {};
     bodyPages.forEach((p, idx) => {
       const pageNum = idx + 1;
-      domMap[p.id] = p.id;
       (p.anchors || []).forEach((a) => {
         if (pageMap[a] === undefined) {
           pageMap[a] = pageNum;
-          domMap[a] = p.id;
         }
       });
     });
-    return { anchorPageMap: pageMap, anchorDomIdMap: domMap };
+    return { anchorPageMap: pageMap };
   }, [bodyPages]);
 
   const pgOf = (anchor: string) => String(anchorPageMap[anchor] ?? "-");
-
-  const jumpToAnchor = (anchor: string) => {
-    const domId = anchorDomIdMap[anchor] || anchor;
-    if (chapterFilter !== "ALL" && onRequestChapter) {
-      onRequestChapter("ALL");
-      setTimeout(() => {
-        document.getElementById(domId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 140);
-    } else {
-      document.getElementById(domId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  };
-
-  const handleJumpToPageNumber = (e: React.FormEvent) => {
-    e.preventDefault();
-    const raw = jumpPageInput.trim().toLowerCase();
-    if (!raw) return;
-    if (["i", "ii", "iii", "iv"].includes(raw)) {
-      const mapRoman: Record<string, string> = {
-        i: "sec-kata-pengantar",
-        ii: "sec-daftar-isi",
-        iii: "sec-daftar-tabel",
-        iv: "sec-daftar-grafik",
-      };
-      jumpToAnchor(mapRoman[raw]);
-      return;
-    }
-    const num = parseInt(raw, 10);
-    if (!Number.isNaN(num) && num >= 1 && num <= bodyPages.length) {
-      const targetPage = bodyPages[num - 1];
-      jumpToAnchor(targetPage.id);
-    }
-  };
 
   const showFront = chapterFilter === "ALL" || chapterFilter === "COVER_FRONT";
   const visibleBodyPages = useMemo(
@@ -3478,47 +3289,49 @@ export default function OfficialMutuReport({
     [bodyPages, chapterFilter],
   );
 
-  const totalBookPages = 5 + bodyPages.length; // Cover + i..iv + 1..N
-
   return (
-    <div className="official-mutu-desk bg-slate-200/75 print:bg-white rounded-3xl print:rounded-none py-5 px-2 sm:px-5 print:p-0 border border-slate-300/70 print:border-0">
-      {/* Non-printing Page Specification & Quick Page Jump Bar */}
-      <div className="no-print max-w-[215mm] mx-auto mb-4 px-4 py-2.5 bg-white/95 backdrop-blur-xs rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3 font-sans text-xs">
-        <div className="flex items-center gap-2 text-slate-700 font-semibold">
-          <FileText size={15} className="text-emerald-700 shrink-0" />
-          <span>
-            Format Resmi: <strong className="text-slate-900">Kertas F4 (21,5 × 33 cm)</strong> •
-            Margin <strong className="text-slate-900">2,5 cm</strong> •{" "}
-            <strong className="text-slate-900">Arial 12pt (Spasi 1,5)</strong> •{" "}
-            <strong className="text-emerald-800">{totalBookPages} Halaman</strong> (Sampul + i–iv +
-            Hal. 1–{bodyPages.length})
-          </span>
-        </div>
-
-        <form onSubmit={handleJumpToPageNumber} className="flex items-center gap-1.5">
-          <label htmlFor="jump-f4-page" className="text-[11px] font-bold text-slate-500">
-            Loncat Hal.:
-          </label>
-          <input
-            id="jump-f4-page"
-            type="text"
-            placeholder={`i–iv / 1–${bodyPages.length}`}
-            value={jumpPageInput}
-            onChange={(e) => setJumpPageInput(e.target.value)}
-            className="w-24 px-2 py-1 text-[11px] border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none text-center font-semibold"
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer"
-          >
-            <span>Buka</span>
-            <ArrowRight size={11} />
-          </button>
-        </form>
+    <div
+      ref={viewerRef}
+      data-testid="official-report-viewer"
+      data-fullscreen={isFullscreen ? "true" : "false"}
+      className={
+        isFullscreen
+          ? "official-mutu-desk fixed inset-0 z-[95] bg-slate-100 print:static print:bg-white overflow-y-auto overflow-x-auto ultra-thin-scrollbar py-5 pl-3 pr-14 sm:pl-5 sm:pr-16 print:p-0"
+          : "official-mutu-desk relative bg-transparent print:bg-white py-2 pl-0 pr-10 sm:pr-12 print:p-0"
+      }
+    >
+      {/* Slim Floating Control Bar Pinned to Right Edge of Screen */}
+      <div
+        className={`no-print fixed right-2 sm:right-3 top-1/2 -translate-y-1/2 ${
+          isFullscreen ? "z-[98]" : "z-40"
+        }`}
+      >
+        <ReportFloatingControlBar
+          layoutMode={layoutMode}
+          zoom={zoom}
+          isFullscreen={isFullscreen}
+          onChangeLayoutMode={handleChangeLayoutMode}
+          onToggleFullscreen={handleToggleFullscreen}
+          onZoomIn={handleZoomIn}
+          onZoomOut={handleZoomOut}
+          onChangeZoom={handleChangeZoom}
+          onResetView={handleResetView}
+        />
       </div>
 
       {/* Scrollable wrapper so 215mm F4 pages render at true aspect ratio without squishing */}
-      <div className="official-mutu-book overflow-x-auto print:overflow-visible pb-2 print:pb-0">
+      <div className="official-mutu-book overflow-x-auto ultra-thin-scrollbar print:overflow-visible pb-4 print:pb-0">
+        <div
+          data-testid="official-pages-grid"
+          data-layout-mode={layoutMode}
+          data-zoom={zoom}
+          className={
+            layoutMode === "double"
+              ? "official-pages-grid grid grid-cols-2 items-start gap-7 w-max mx-auto print:block print:w-full"
+              : "official-pages-grid flex flex-col items-center gap-7 w-max mx-auto print:block print:w-full"
+          }
+          style={{ zoom: zoom / 100 }}
+        >
         {/* =================================================================
             FRONT MATTER (5 INDIVIDUAL F4 SHEETS: COVER, i, ii, iii, iv)
         ================================================================= */}
@@ -3526,15 +3339,18 @@ export default function OfficialMutuReport({
           <>
             {/* 1. COVER PAGE (Full-bleed F4 215mm x 330mm, no page number) */}
             <F4Page id="sec-cover" isCover>
-              <div className="relative w-full h-full bg-white select-none overflow-hidden">
+              <div className="relative w-full h-full bg-white overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/images/laporan/cover_rsud_almulk.png"
                   alt="Sampul Laporan Resmi UOBK RSUD Al-Mulk"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover select-none"
                 />
                 <div
-                  className="absolute left-0 right-0 flex flex-col items-center justify-center text-center px-10"
+                  contentEditable
+                  suppressContentEditableWarning
+                  spellCheck={false}
+                  className="absolute left-0 right-0 flex flex-col items-center justify-center text-center px-10 outline-none cursor-text"
                   style={{ top: "67.2%", height: "19.5%" }}
                 >
                   <h1 className="font-sans font-black text-white uppercase tracking-wide text-[21px] leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
@@ -3651,8 +3467,7 @@ export default function OfficialMutuReport({
                   ].map((row, idx) => (
                     <div
                       key={idx}
-                      onClick={() => jumpToAnchor(row.target)}
-                      className={`flex items-baseline gap-1.5 cursor-pointer hover:text-emerald-700 transition-colors ${
+                      className={`flex items-baseline gap-1.5 ${
                         row.bold
                           ? "font-bold pt-1 text-slate-900"
                           : row.indent2
@@ -3736,8 +3551,7 @@ export default function OfficialMutuReport({
                   ].map((row, idx) => (
                     <div
                       key={idx}
-                      onClick={() => jumpToAnchor(row.target)}
-                      className="flex items-baseline gap-1.5 cursor-pointer hover:text-emerald-700 transition-colors text-slate-800"
+                      className="flex items-baseline gap-1.5 text-slate-800"
                     >
                       <span>{row.label}</span>
                       <span className="flex-1 border-b border-dotted border-slate-400 mx-1" />
@@ -3779,8 +3593,7 @@ export default function OfficialMutuReport({
                   ].map((row, idx) => (
                     <div
                       key={idx}
-                      onClick={() => jumpToAnchor(row.target)}
-                      className="flex items-baseline gap-1.5 cursor-pointer hover:text-emerald-700 transition-colors text-slate-800"
+                      className="flex items-baseline gap-1.5 text-slate-800"
                     >
                       <span>{row.label}</span>
                       <span className="flex-1 border-b border-dotted border-slate-400 mx-1" />
@@ -3801,6 +3614,7 @@ export default function OfficialMutuReport({
             {page.content}
           </F4Page>
         ))}
+        </div>
       </div>
     </div>
   );

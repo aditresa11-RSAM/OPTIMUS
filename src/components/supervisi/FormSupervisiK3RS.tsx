@@ -299,8 +299,8 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
           <ArrowLeft size={16} /> Kembali ke Menu
         </button>
         <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm">
-          <button onClick={() => setActiveTab('form')} className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'form' ? 'bg-[#007A4D] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Checklist & Hasil</button>
-          <button onClick={() => setActiveTab('history')} className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'history' ? 'bg-[#007A4D] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Riwayat Supervisi</button>
+          <button onClick={() => setActiveTab('form')} className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'form' ? 'bg-[#10a37f] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Checklist & Hasil</button>
+          <button onClick={() => setActiveTab('history')} className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${activeTab === 'history' ? 'bg-[#10a37f] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Riwayat Supervisi</button>
         </div>
       </div>
 
@@ -308,7 +308,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
       <div className="space-y-6">
         {/* Header Form Card */}
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl overflow-hidden relative p-8">
-          <div className="absolute top-0 left-0 w-2 h-full bg-[#007A4D]"></div>
+          <div className="absolute top-0 left-0 w-2 h-full bg-[#10a37f]"></div>
           
           <div className="text-center mb-8">
              <h1 className="text-2xl font-black text-slate-800 tracking-wider">FORMULIR SUPERVISI</h1>
@@ -318,11 +318,11 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-4">
              <div className="flex items-center gap-4">
                 <label className="text-sm font-bold text-slate-500 w-32 shrink-0">Area Supervisi</label>
-                <div className="flex-1 font-bold text-slate-800">: <input type="text" className="ml-2 w-[80%] outline-none border-b border-dashed border-slate-300 focus:border-[#007A4D] bg-transparent" placeholder="Ketik Area..." defaultValue="UOBK RSUD AL-MULK" /></div>
+                <div className="flex-1 font-bold text-slate-800">: <input type="text" className="ml-2 w-[80%] outline-none border-b border-dashed border-slate-300 focus:border-[#10a37f] bg-transparent" placeholder="Ketik Area..." defaultValue="UOBK RSUD AL-MULK" /></div>
              </div>
              <div className="flex items-center gap-4">
                 <label className="text-sm font-bold text-slate-500 w-32 shrink-0">Tanggal</label>
-                <div className="flex-1 font-bold text-slate-800">: <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="ml-2 w-[80%] outline-none border-b border-dashed border-slate-300 focus:border-[#007A4D] bg-transparent" /></div>
+                <div className="flex-1 font-bold text-slate-800">: <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="ml-2 w-[80%] outline-none border-b border-dashed border-slate-300 focus:border-[#10a37f] bg-transparent" /></div>
              </div>
              <div className="flex items-center gap-4">
                 <label className="text-sm font-bold text-slate-500 w-32 shrink-0">Unit / Ruangan</label>
@@ -331,7 +331,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                    <button 
                      type="button"
                      onClick={() => setIsRoomModalOpen(true)}
-                     className="ml-2 flex-1 text-left outline-none border-b border-dashed border-slate-300 focus:border-[#007A4D] bg-transparent cursor-pointer py-0.5 font-bold text-slate-800 hover:text-slate-900"
+                     className="ml-2 flex-1 text-left outline-none border-b border-dashed border-slate-300 focus:border-[#10a37f] bg-transparent cursor-pointer py-0.5 font-bold text-slate-800 hover:text-slate-900"
                    >
                      {unit || <span className="text-slate-400 font-medium">-- Pilih Unit / Ruangan --</span>}
                    </button>
@@ -339,7 +339,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
              </div>
              <div className="flex items-center gap-4">
                 <label className="text-sm font-bold text-slate-500 w-32 shrink-0">Supervisor</label>
-                <div className="flex-1 font-bold text-slate-800">: <input type="text" value={supervisor} onChange={(e) => setSupervisor(e.target.value)} className="ml-2 w-[80%] outline-none border-b border-dashed border-slate-300 focus:border-[#007A4D] bg-transparent" placeholder="Nama Supervisor" /></div>
+                <div className="flex-1 font-bold text-slate-800">: <input type="text" value={supervisor} onChange={(e) => setSupervisor(e.target.value)} className="ml-2 w-[80%] outline-none border-b border-dashed border-slate-300 focus:border-[#10a37f] bg-transparent" placeholder="Nama Supervisor" /></div>
              </div>
           </div>
         </div>
@@ -348,14 +348,14 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
         <div className="bg-white border border-slate-200 shadow-sm rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[800px]">
-              <thead className="bg-[#007A4D] text-white">
+              <thead className="bg-[#10a37f] text-white">
                 <tr>
-                  <th className="p-4 text-xs font-extrabold w-12 text-center uppercase tracking-wider border-r border-[#005F3A]">No</th>
-                  <th className="p-4 text-xs font-extrabold w-[25%] text-center uppercase tracking-wider border-r border-[#005F3A]">Uraian yang Disupervisi</th>
-                  <th className="p-4 text-xs font-extrabold w-20 text-center uppercase tracking-wider border-r border-[#005F3A]">Acuan</th>
-                  <th className="p-4 text-xs font-extrabold w-20 text-center uppercase tracking-wider border-r border-[#005F3A]">Metode</th>
-                  <th className="p-4 text-xs font-extrabold w-32 text-center uppercase tracking-wider border-r border-[#005F3A]">Nilai (0/5/10)</th>
-                  <th className="p-4 text-xs font-extrabold w-[20%] text-center uppercase tracking-wider border-r border-[#005F3A]">Temuan</th>
+                  <th className="p-4 text-xs font-extrabold w-12 text-center uppercase tracking-wider border-r border-[#0e8f6e]">No</th>
+                  <th className="p-4 text-xs font-extrabold w-[25%] text-center uppercase tracking-wider border-r border-[#0e8f6e]">Uraian yang Disupervisi</th>
+                  <th className="p-4 text-xs font-extrabold w-20 text-center uppercase tracking-wider border-r border-[#0e8f6e]">Acuan</th>
+                  <th className="p-4 text-xs font-extrabold w-20 text-center uppercase tracking-wider border-r border-[#0e8f6e]">Metode</th>
+                  <th className="p-4 text-xs font-extrabold w-32 text-center uppercase tracking-wider border-r border-[#0e8f6e]">Nilai (0/5/10)</th>
+                  <th className="p-4 text-xs font-extrabold w-[20%] text-center uppercase tracking-wider border-r border-[#0e8f6e]">Temuan</th>
                   <th className="p-4 text-xs font-extrabold w-[20%] text-center uppercase tracking-wider">Rekomendasi</th>
                 </tr>
               </thead>
@@ -367,7 +367,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                       <tr className="bg-slate-50">
                         <td colSpan={7} className="p-3 text-xs font-black text-slate-800 border-y border-slate-200">
                           <div className="flex items-center gap-2">
-                             <div className="w-1.5 h-4 bg-[#007A4D] rounded-full"></div>
+                             <div className="w-1.5 h-4 bg-[#10a37f] rounded-full"></div>
                              {item.kategori}
                           </div>
                         </td>
@@ -387,7 +387,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                         <select
                           value={item.nilai === null ? '' : item.nilai}
                           onChange={(e) => updateItem(item.id, 'nilai', e.target.value === '' ? null : Number(e.target.value))}
-                          className="w-full bg-white border border-slate-200 rounded-lg px-2 py-2 text-[10px] font-bold text-slate-700 outline-none focus:border-[#007A4D] focus:ring-2 focus:ring-[#007A4D]/20"
+                          className="w-full bg-white border border-slate-200 rounded-lg px-2 py-2 text-[10px] font-bold text-slate-700 outline-none focus:border-[#10a37f] focus:ring-2 focus:ring-[#10a37f]/20"
                         >
                           <option value="">Pilih</option>
                           <option value="10">10 (Sesuai)</option>
@@ -401,7 +401,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                           value={item.temuan} 
                           onChange={(e) => updateItem(item.id, 'temuan', e.target.value)} 
                           placeholder="Tuliskan hasil temuan supervisi..." 
-                          className="w-full h-24 resize-none bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-medium text-slate-700 outline-none focus:border-[#007A4D] placeholder:text-slate-300 transition-colors" 
+                          className="w-full h-24 resize-none bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-medium text-slate-700 outline-none focus:border-[#10a37f] placeholder:text-slate-300 transition-colors" 
                         />
                       </td>
                       <td className="p-3 align-top">
@@ -409,7 +409,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                           value={item.rekomendasi} 
                           onChange={(e) => updateItem(item.id, 'rekomendasi', e.target.value)} 
                           placeholder="Tuliskan rekomendasi tindak lanjut..." 
-                          className="w-full h-24 resize-none bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-medium text-slate-700 outline-none focus:border-[#007A4D] placeholder:text-slate-300 transition-colors" 
+                          className="w-full h-24 resize-none bg-white border border-slate-200 rounded-lg p-2 text-[10px] font-medium text-slate-700 outline-none focus:border-[#10a37f] placeholder:text-slate-300 transition-colors" 
                         />
                       </td>
                     </tr>
@@ -463,7 +463,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                     <PolarGrid stroke="#e2e8f0" />
                     <PolarAngleAxis dataKey="subject" tick={{ fill: '#475569', fontSize: 9, fontWeight: 700 }} />
                     <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
-                    <Radar name="Kepatuhan" dataKey="A" stroke="#007A4D" fill="#007A4D" fillOpacity={0.3} />
+                    <Radar name="Kepatuhan" dataKey="A" stroke="#10a37f" fill="#10a37f" fillOpacity={0.3} />
                     <RechartsTooltip />
                   </RadarChart>
                 </ResponsiveContainer>
@@ -499,13 +499,13 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
               <div className="grid grid-cols-2 gap-2 mt-4">
                  <button 
                    onClick={() => handleDokumentasiUpload('gallery')} 
-                   className="py-2.5 flex items-center justify-center gap-1.5 bg-emerald-50 text-[#007A4D] font-extrabold text-[11px] rounded-xl border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                   className="py-2.5 flex items-center justify-center gap-1.5 bg-emerald-50 text-[#10a37f] font-extrabold text-[11px] rounded-xl border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
                  >
                     <UploadCloud size={14} /> Upload Galeri
                  </button>
                  <button 
                    onClick={() => handleDokumentasiUpload('camera')} 
-                   className="py-2.5 flex items-center justify-center gap-1.5 bg-emerald-50 text-[#007A4D] font-extrabold text-[11px] rounded-xl border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                   className="py-2.5 flex items-center justify-center gap-1.5 bg-emerald-50 text-[#10a37f] font-extrabold text-[11px] rounded-xl border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
                  >
                     <Camera size={14} /> Ambil Kamera
                  </button>
@@ -518,7 +518,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
            <button 
              onClick={handleSave} 
              disabled={stats.progress < 100}
-             className={`flex items-center justify-center gap-2 px-8 py-3 font-bold rounded-xl shadow-lg transition-all ${stats.progress === 100 ? 'bg-[#007A4D] text-white hover:bg-[#005F3A] shadow-emerald-500/30' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
+             className={`flex items-center justify-center gap-2 px-8 py-3 font-bold rounded-xl shadow-lg transition-all ${stats.progress === 100 ? 'bg-[#10a37f] text-white hover:bg-[#0e8f6e] shadow-emerald-500/30' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`}
            >
               <Save size={18} /> Simpan Hasil Supervisi
            </button>
@@ -533,15 +533,15 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
               <h3 className="text-xl font-black text-slate-800">Riwayat Supervisi K3RS</h3>
               
               <div className="flex flex-wrap gap-2">
-                 <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-600 outline-none focus:border-[#007A4D]">
+                 <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-600 outline-none focus:border-[#10a37f]">
                    <option>Tahun 2024</option>
                  </select>
-                 <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-600 outline-none focus:border-[#007A4D]">
+                 <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-600 outline-none focus:border-[#10a37f]">
                    <option>Semua Triwulan</option>
                    <option>Triwulan I</option>
                    <option>Triwulan II</option>
                  </select>
-                 <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-600 outline-none focus:border-[#007A4D]">
+                 <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-600 outline-none focus:border-[#10a37f]">
                    <option>Semua Unit</option>
                    <option>IGD</option>
                  </select>
@@ -550,7 +550,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
 
            <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                 <thead className="bg-[#007A4D] text-white rounded-t-xl">
+                 <thead className="bg-[#10a37f] text-white rounded-t-xl">
                     <tr>
                        <th className="p-4 text-xs font-bold uppercase tracking-wider first:rounded-tl-xl">Tanggal</th>
                        <th className="p-4 text-xs font-bold uppercase tracking-wider">Unit</th>
@@ -567,7 +567,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                           <td className="p-4 text-sm font-bold text-slate-700">{item.unit}</td>
                           <td className="p-4 text-sm font-semibold text-slate-600">{item.supervisor}</td>
                           <td className="p-4 text-center">
-                             <span className="text-sm font-black text-[#007A4D]">{item.persentase}%</span>
+                             <span className="text-sm font-black text-[#10a37f]">{item.persentase}%</span>
                           </td>
                           <td className="p-4 text-center">
                              <span className="px-3 py-1 bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full text-[10px] font-black uppercase tracking-wider">
@@ -577,7 +577,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                           <td className="p-4 text-right">
                              <button 
                                onClick={() => handleViewDetail(item)}
-                               className="text-xs font-bold text-[#007A4D] hover:underline mr-4 cursor-pointer"
+                               className="text-xs font-bold text-[#10a37f] hover:underline mr-4 cursor-pointer"
                              >
                                Lihat Detail
                              </button>
@@ -611,7 +611,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
               {/* Header */}
               <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
                 <div className="flex items-center gap-2">
-                  <MapPin className="text-[#007A4D] w-5 h-5" />
+                  <MapPin className="text-[#10a37f] w-5 h-5" />
                   <h3 className="font-extrabold text-slate-800 text-sm tracking-wider uppercase">Pilih Unit / Ruangan</h3>
                 </div>
                 <button 
@@ -630,7 +630,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                   placeholder="Cari ruangan..."
                   value={roomSearch}
                   onChange={(e) => setRoomSearch(e.target.value)}
-                  className="w-full px-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#007A4D]/20 focus:border-[#007A4D] transition-all text-gray-700 font-bold"
+                  className="w-full px-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-[#10a37f]/20 focus:border-[#10a37f] transition-all text-gray-700 font-bold"
                 />
               </div>
 
@@ -676,7 +676,7 @@ export default function FormSupervisiK3RS({ onBack, onViewRiwayat }: FormSupervi
                   onClick={() => {
                     handleAddUnit();
                   }}
-                  className="w-full py-3 bg-[#007A4D] hover:bg-[#005F3A] text-white text-xs font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-3 bg-[#10a37f] hover:bg-[#0e8f6e] text-white text-xs font-extrabold rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   + Tambah Ruangan Baru
                 </button>

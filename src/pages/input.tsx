@@ -5229,10 +5229,10 @@ export default function InputData() {
           {/* Left Side: Real Vector Typography & Description with Accent Bar (Teks Tajam, Jelas, & Kontras Sempurna) */}
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
             {/* Vertical Green Accent Bar */}
-            <div className="w-1.5 self-stretch bg-gradient-to-b from-[#10a37f] via-[#059669] to-[#007A4D] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
 
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
-              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#007A4D] tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
                 Input Data Mutu RS
               </h1>
 
@@ -6257,16 +6257,16 @@ export default function InputData() {
                           {/* Data Observasi Utama (Horizontal Table) */}
                           <div className="w-full border border-emerald-100 rounded-xl bg-white shadow-xs overflow-hidden">
                              <table className="w-full text-left border-collapse table-fixed">
-                               <thead className="bg-[#059669] text-white">
+                               <thead className="bg-[#10a37f] text-white">
                                  <tr>
-                                   <th className="px-2 py-1 font-extrabold uppercase border-r border-[#047857] text-[9px] text-center w-[14%] align-middle bg-[#047857] sticky left-0 z-10">Komponen</th>
+                                   <th className="px-2 py-1 font-extrabold uppercase border-r border-[#0e8f6e] text-[9px] text-center w-[14%] align-middle bg-[#0e8f6e] sticky left-0 z-10">Komponen</th>
                                    {momentHeaders.map((hdr, index) => {
                                       const momentKey = `moment_${index}`;
 
                                       const isPatuhReal = row.moments[momentKey]?.patuh;
                                       const isAktif = row.moments[momentKey]?.aktif;
                                       return (
-                                        <th key={index} className="px-1 py-1 font-bold uppercase text-center border-r border-[#047857] align-middle w-[9.5%] relative group">
+                                        <th key={index} className="px-1 py-1 font-bold uppercase text-center border-r border-[#0e8f6e] align-middle w-[9.5%] relative group">
                                           <div className="text-[7.5px] font-bold leading-tight truncate px-0.5 py-1 mb-0.5">{hdr.title}</div>
                                           
                                           {/* Status compliance under the header */}
@@ -6439,7 +6439,7 @@ export default function InputData() {
                         <button
                           type="button"
                           onClick={handleAddIdentifikasiRow}
-                          className="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-[#059669] px-4 py-2 text-xs font-bold rounded-xl transition-all shadow-sm"
+                          className="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-[#10a37f] px-4 py-2 text-xs font-bold rounded-xl transition-all shadow-sm"
                         >
                           Tambah Baris Observasi
                         </button>

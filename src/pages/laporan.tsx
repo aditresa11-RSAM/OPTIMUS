@@ -1,20 +1,10 @@
 import React, { useState, useRef, useMemo, useEffect, useCallback } from "react";
-import KopSurat from "@/components/common/KopSurat";
 import {
-  Download,
-  FileText,
-  Printer,
-  FileSpreadsheet,
   Filter,
   X,
   Calendar,
-  Activity,
-  BookOpen,
   Sparkles,
-  KeyRound,
-  Table2,
   CheckCircle2,
-  Loader2,
   AlertCircle,
 } from "lucide-react";
 import { useStore, DataMutuPayload } from "@/store/useStore";
@@ -23,9 +13,7 @@ import {
   adaptMasterProfileFromDb,
   mapDbInputsToMutuPayloads,
   parseIsoDateParts,
-  aggregateEntriesCapaian,
 } from "@/lib/mutuSync";
-import { formatTarget } from "../../lib/utils";
 import OfficialMutuReport, {
   ReportChapterFilter,
   ReportSignatures,
@@ -51,10 +39,7 @@ export default function Laporan() {
   const setIndicatorProfiles = useStore((state) => state.setIndicatorProfiles);
 
   const reportBookRef = useRef<HTMLDivElement>(null);
-  const matrixRef = useRef<HTMLDivElement>(null);
 
-  // Primary View Mode: Official Book (default) vs Quick Matrix Table
-  const [viewMode, setViewMode] = useState<"official" | "matrix">("official");
   const [chapterFilter, setChapterFilter] = useState<ReportChapterFilter>("ALL");
 
   // Period Filter States (defaults to current quarter & year)
@@ -64,7 +49,6 @@ export default function Laporan() {
   const [triwulan, setTriwulan] = useState(currentQuarter);
   const [semester, setSemester] = useState(Number(currentQuarter) <= 2 ? "1" : "2");
   const [tahun, setTahun] = useState(new Date().getFullYear().toString());
-  const [kategoriMatrix, setKategoriMatrix] = useState("Mutu Keseluruhan");
 
   // Extra DB tables for full report integration
   const [liveRiskRecords, setLiveRiskRecords] = useState<any[]>([]);
@@ -394,7 +378,7 @@ export default function Laporan() {
 
   // 5. Print & Exports
   const handlePrintOfficial = () => {
-    if (viewMode === "official" && chapterFilter !== "ALL") {
+    if (chapterFilter !== "ALL") {
       setChapterFilter("ALL");
       setTimeout(() => window.print(), 350);
     } else {
@@ -403,8 +387,7 @@ export default function Laporan() {
   };
 
   const handleExportWord = () => {
-    const container =
-      viewMode === "official" ? reportBookRef.current : matrixRef.current;
+    const container = reportBookRef.current;
     if (!container) return;
 
     const cloned = container.cloneNode(true) as HTMLElement;
@@ -454,8 +437,7 @@ export default function Laporan() {
   };
 
   const handleExportExcel = () => {
-    const container =
-      viewMode === "official" ? reportBookRef.current : matrixRef.current;
+    const container = reportBookRef.current;
     if (!container) return;
     const tables = Array.from(container.querySelectorAll("table"))
       .map((t) => t.outerHTML)
@@ -521,31 +503,6 @@ export default function Laporan() {
     return grouped;
   }, [selectedIndikatorDetail, dataMutuList, periodMeta]);
 
-  const allMatrixIndicators = useMemo(() => {
-    return indicatorProfiles.map((p) => ({
-      id: p.id,
-      category: p.category,
-      name: p.indicator_title,
-      formattedTarget: formatTarget(p.target, p.measurement_unit, p.reverse),
-      targetVal: parseFloat(String(p.target).replace(/[^0-9.]/g, "")) || 80,
-      reverse: p.reverse,
-    }));
-  }, [indicatorProfiles]);
-
-  const getMatrixCell = (indId: string, mIdx: number) => {
-    const recs = dataMutuList.filter((d) => {
-      if (d.indikator_id !== indId) return false;
-      const parts = parseIsoDateParts(d.tanggal);
-      if (!parts) return false;
-      return (
-        parts.monthIndex === mIdx &&
-        String(parts.year) === periodMeta.currYear
-      );
-    });
-    if (recs.length === 0) return "-";
-    const agg = aggregateEntriesCapaian(recs);
-    return `${agg.capaian.toFixed(2)}%`;
-  };
 
   const monthNamesFull = [
     "JANUARI",
@@ -578,7 +535,7 @@ export default function Laporan() {
   ];
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 space-y-5 max-w-7xl mx-auto w-full p-2 md:p-0">
+    <div className="animate-in fade-in duration-500 space-y-5 max-w-full mx-auto w-full p-2 md:p-0">
       {/* Toast Notification */}
       {toastMsg && (
         <div
@@ -611,16 +568,16 @@ export default function Laporan() {
           </div>
 
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
-            <div className="w-1.5 self-stretch bg-gradient-to-b from-[#10a37f] via-[#059669] to-[#007A4D] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
-              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#007A4D] tracking-tight leading-tight">
-                Laporan Mutu RS
+              <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
+                PUSAT LAPORAN MUTU
               </h1>
               <p className="text-xs sm:text-[13px] md:text-sm font-bold text-slate-800 leading-snug pt-0.5">
-                Buku Laporan Resmi Terintegrasi PMKP (BAB I – VI) & Analisis AI Otomatis
+                Dokumentasi Resmi, Evaluasi Capaian, dan Analisis Mutu Rumah Sakit
               </p>
               <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed italic max-w-xl">
-                &quot;Dokumen resmi pertanggungjawaban tata kelola mutu, keselamatan pasien, dan manajemen risiko UOBK RSUD Al-Mulk Kota Sukabumi.&quot;
+                &quot;Platform pelaporan terintegrasi peningkatan mutu dan keselamatan pasien serta manajemen risiko di UOBK RSUD Al-Mulk Kota Sukabumi&quot;
               </p>
             </div>
           </div>
@@ -638,107 +595,10 @@ export default function Laporan() {
         </div>
       </div>
 
-      {/* Control Panel: Mode Switcher, AI Actions, Exports & Period Selectors */}
-      <div className="no-print bg-white rounded-3xl border border-slate-200/90 drop-shadow-card p-4 sm:p-6 space-y-5">
-        {/* Top Row: View Mode + AI + Export Buttons */}
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          {/* View Mode Toggle */}
-          <div className="inline-flex p-1 rounded-2xl bg-slate-100 border border-slate-200/80 self-start">
-            <button
-              type="button"
-              onClick={() => setViewMode("official")}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                viewMode === "official"
-                  ? "bg-[#007A4D] text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <BookOpen size={15} />
-              <span>Buku Laporan Resmi (BAB I – VI)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("matrix")}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                viewMode === "matrix"
-                  ? "bg-[#007A4D] text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Table2 size={15} />
-              <span>Tabel Matriks Cepat</span>
-            </button>
-          </div>
-
-          {/* AI & Export Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
-            {viewMode === "official" && (
-              <>
-                <button
-                  type="button"
-                  disabled={generatingKey !== null}
-                  onClick={handleGenerateAllAi}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-60"
-                >
-                  {generatingKey === "__ALL__" ? (
-                    <Loader2 size={15} className="animate-spin" />
-                  ) : (
-                    <Sparkles size={15} />
-                  )}
-                  <span>
-                    {generatingKey === "__ALL__"
-                      ? aiProgressText || "Memproses AI..."
-                      : "Analisis AI Seluruh Laporan"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowAiModal(true)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    aiConfigured
-                      ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
-                      : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
-                  }`}
-                  title="Konfigurasi API Key Gemini AI"
-                >
-                  <KeyRound size={14} />
-                  <span>{aiConfigured ? "AI Aktif" : "Set API Key AI"}</span>
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={handlePrintOfficial}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
-            >
-              <Printer size={15} />
-              <span>Cetak / PDF F4</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportWord}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
-            >
-              <FileText size={15} />
-              <span>Export Word F4</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#10a37f] hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
-            >
-              <FileSpreadsheet size={15} />
-              <span>Export Excel</span>
-            </button>
-          </div>
-        </div>
-
+      {/* Control Panel: Period Selectors */}
+      <div className="no-print bg-white rounded-3xl border border-slate-200/90 drop-shadow-card p-4 sm:p-6">
         {/* Period Selectors */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
               Jenis Periode Laporan
@@ -829,166 +689,26 @@ export default function Laporan() {
             </select>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-              {viewMode === "official" ? "Ringkasan Data Terintegrasi" : "Filter Kategori Matriks"}
-            </label>
-            {viewMode === "official" ? (
-              <div className="px-3.5 py-2 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-[11px] font-bold text-emerald-900 flex items-center justify-between">
-                <span>INM Terukur: {reportModel.inmMeasuredCount}/13</span>
-                <span>•</span>
-                <span>IKP: {reportModel.ikp.totals.total}</span>
-                <span>•</span>
-                <span>SPM: {reportModel.spmTotalCount}</span>
-              </div>
-            ) : (
-              <select
-                value={kategoriMatrix}
-                onChange={(e) => setKategoriMatrix(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#10a37f] outline-none text-xs font-bold text-slate-800 cursor-pointer"
-              >
-                <option value="Mutu Keseluruhan">Semua Kategori</option>
-                <option value="INM">INM</option>
-                <option value="IMP-RS">IMP-RS</option>
-                <option value="IMP-Unit">IMP-Unit</option>
-                <option value="SPM">SPM</option>
-              </select>
-            )}
-          </div>
         </div>
-
-        {/* Quick Chapter Filter Pills (when in Official Book Mode) */}
-        {viewMode === "official" && (
-          <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
-            <span className="text-[11px] font-extrabold text-slate-400 uppercase mr-1 shrink-0">
-              Navigasi Bab:
-            </span>
-            {chapterTabs.map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setChapterFilter(tab.key)}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  chapterFilter === tab.key
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* =========================================================
-          MAIN CONTENT AREA: OFFICIAL BOOK vs MATRIX VIEW
+          MAIN CONTENT AREA: OFFICIAL REPORT BOOK
       ========================================================= */}
-      {viewMode === "official" ? (
-        <div ref={reportBookRef} className="pt-1">
-          <OfficialMutuReport
-            model={reportModel}
-            chapterFilter={chapterFilter}
-            generatingKey={generatingKey}
-            signatures={signatures}
-            onGenerateSingleAi={handleGenerateSingleAi}
-            onSaveManualNarrative={handleSaveManualNarrative}
-            onUpdateRawatInapStats={handleUpdateRawatInapStats}
-            onUpdateSignatures={handleUpdateSignatures}
-            onInspectIndicator={handleInspectFromOfficial}
-            onRequestChapter={setChapterFilter}
-          />
-        </div>
-      ) : (
-        <div
-          ref={matrixRef}
-          className="drop-shadow-table overflow-x-auto bg-white w-full p-4 md:p-8 rounded-3xl"
-        >
-          <KopSurat
-            subJudul={`REKAPITULASI MATRIKS INDIKATOR MUTU — ${periodMeta.shortPeriodTitle.toUpperCase()}`}
-          />
-          <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead>
-              <tr className="bg-[#10a37f] text-white">
-                <th className="py-3.5 px-4 font-extrabold text-xs text-center w-14">NO</th>
-                <th className="py-3.5 px-4 font-extrabold text-xs uppercase">INDIKATOR</th>
-                <th className="py-3.5 px-4 font-extrabold text-xs text-center uppercase w-28">
-                  TARGET
-                </th>
-                {periodMeta.monthCols.map((mc) => (
-                  <th
-                    key={mc.monthIndex}
-                    className="py-3.5 px-4 font-extrabold text-xs text-center uppercase"
-                  >
-                    {mc.upper}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {(["INM", "IMP-RS", "IMP-Unit", "SPM"] as const).map((cat) => {
-                if (
-                  kategoriMatrix !== "Mutu Keseluruhan" &&
-                  kategoriMatrix !== cat
-                ) {
-                  return null;
-                }
-                const rows = allMatrixIndicators.filter((i) => i.category === cat);
-                if (rows.length === 0) return null;
-                return (
-                  <React.Fragment key={cat}>
-                    <tr className="bg-emerald-50/70">
-                      <td
-                        colSpan={3 + periodMeta.monthCols.length}
-                        className="px-4 py-3 font-extrabold text-xs text-emerald-950 uppercase tracking-wider"
-                      >
-                        Kategori: {cat} ({rows.length} Indikator)
-                      </td>
-                    </tr>
-                    {rows.map((row, idx) => (
-                      <tr
-                        key={row.id}
-                        className="border-b border-slate-100 hover:bg-slate-50/60"
-                      >
-                        <td className="py-3 px-4 text-xs text-center text-slate-500 font-semibold">
-                          {idx + 1}
-                        </td>
-                        <td
-                          onClick={() =>
-                            setSelectedIndikatorDetail({
-                              id: row.id,
-                              matchIds: [row.id],
-                              name: row.name,
-                              category: row.category,
-                            })
-                          }
-                          className="py-3 px-4 text-xs font-semibold text-slate-800 hover:text-emerald-700 cursor-pointer"
-                        >
-                          {row.name}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-center font-bold text-slate-700">
-                          {row.formattedTarget}
-                        </td>
-                        {periodMeta.monthCols.map((mc) => {
-                          const cell = getMatrixCell(row.id, mc.monthIndex);
-                          return (
-                            <td
-                              key={mc.monthIndex}
-                              className="py-3 px-4 text-xs text-center font-bold"
-                            >
-                              {cell}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div ref={reportBookRef} className="pt-1">
+        <OfficialMutuReport
+          model={reportModel}
+          chapterFilter={chapterFilter}
+          generatingKey={generatingKey}
+          signatures={signatures}
+          onGenerateSingleAi={handleGenerateSingleAi}
+          onSaveManualNarrative={handleSaveManualNarrative}
+          onUpdateRawatInapStats={handleUpdateRawatInapStats}
+          onUpdateSignatures={handleUpdateSignatures}
+          onInspectIndicator={handleInspectFromOfficial}
+          onRequestChapter={setChapterFilter}
+        />
+      </div>
 
       {/* =========================================================
           MODAL PENGATURAN API KEY GEMINI AI
