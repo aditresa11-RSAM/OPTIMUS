@@ -44,6 +44,7 @@ import {
   KategoriRapatMutu,
   DEFAULT_DIREKTUR_NAME,
   DEFAULT_DIREKTUR_NIP,
+  DEFAULT_PESERTA_UNDANGAN_RSUD,
   SEED_RAPAT_RECORDS,
   formatIndonesianDateWithDay,
 } from "@/components/rapat/rapatUtils";
@@ -64,49 +65,54 @@ function createBlankRapatRecord(): RapatKoordinasiRecord {
   return {
     id: `rapat-${Date.now()}`,
     kategoriRapat: "Triwulan",
-    judulRapat: "Rapat Evaluasi Capaian Mutu Triwulan Komite Mutu & PIC Data",
-    nomorSurat: "005/   /KM-PMKP/2026",
+    judulRapat: "Rapat evaluasi capaian mutu dan keselamatan pasien",
+    nomorSurat: "010/MUTU/RSAM/IX/2026",
+    klasifikasiSurat: "Biasa",
     lampiranSurat: "1 berkas",
-    perihalSurat: "Undangan",
+    perihalSurat: "Rapat evaluasi capaian mutu dan keselamatan pasien",
     tanggalSurat: todayIso,
-    kepadaYth: "Direktur, Para Kasie, Kepala Ruangan, dan Seluruh PIC Data Mutu",
+    kepadaYth: "Nama-nama terlampir",
+    tujuanTempat: "Tempat",
     narasiUndangan:
-      "Sehubungan diperlukannya rapat koordinasi berkala Komite Mutu Rumah Sakit dalam rangka evaluasi capaian indikator mutu dan keselamatan pasien, maka dengan ini kami mengundang Bapak/Ibu dalam rapat koordinasi yang akan dilaksanakan pada :",
+      "Sehubungan dengan akan dilaksanakannya rapat evaluasi capaian mutu di lingkungan UOBK RSUD Al-Mulk, untuk itu kami mengundang untuk hadir dalam agenda rapat tersebut yang akan dilaksanakan pada:",
     tanggalRapat: todayIso,
-    tempatRapat: "Ruang Rapat Lantai 2",
-    waktuRapat: "Pukul 09:00 WIB s.d Selesai",
-    pengundangJabatan: "Ketua Komite Mutu UOBK RSUD Al-Mulk",
-    pengundangKota: "Kota Sukabumi",
-    pengundangNama: "Chrysman",
+    tempatRapat: "Ruang pertemuan Gd Baru Lt. 2",
+    waktuRapat: "09:00 WIB s/d selesai",
+    acaraRapat: "Rapat evaluasi capaian mutu dan keselamatan pasien",
+    pengundangJabatan: "Ketua Tim Mutu",
+    pengundangKota: "UOBK RSUD Al-Mulk Kota Sukabumi",
+    pengundangNama: "dr. Chrysman Andreria Hatulely",
+    pengundangNip: "1993100820201211007",
     direkturJabatan: "DIREKTUR UOBK RSUD AL-MULK",
     direkturKota: "KOTA SUKABUMI",
     direkturNama: DEFAULT_DIREKTUR_NAME,
     direkturNip: DEFAULT_DIREKTUR_NIP,
-    pimpinanPertemuanNama: DEFAULT_DIREKTUR_NAME,
-    notulisNama: "Adi Tresa Purnama",
+    pimpinanPertemuanNama: "Asep Andi Januanto, S.Kep., Ners",
+    pimpinanPertemuanNip: "",
+    notulisNama: "Yulia Pratiwi, A.Md.Kep",
+    notulisNip: "198807052024212005",
     susunanAcara:
-      "1. Pembukaan\n2. Pemaparan Laporan Capaian Indikator Mutu (INM, IMP-RS, IMP-Unit, SPM)\n3. Pembahasan & Evaluasi\n4. Penutup",
+      "- Pembukaan\n- Sambutan\n- Penyampaian Materi (Upaya Peningkatan Mutu & Keselamatan Pasien UOBK RSUD Al-Mulk)\n- Diskusi",
     notulenSebelumnya: "-",
     pembahasanHalaman1:
-      "Evaluasi Capaian Indikator Mutu Triwulan Berjalan:\n1. Pemaparan capaian Indikator Nasional Mutu (INM) dan Indikator Mutu Prioritas Rumah Sakit (IMP-RS).\n2. Identifikasi indikator unit kerja yang belum mencapai standar target.",
+      "1. Evaluasi Capaian Indikator Nasional Mutu (INM) periode berjalan.\n2. Evaluasi Capaian Indikator Mutu Prioritas Rumah Sakit (IMP-RS).\n3. Evaluasi Indikator Manajemen Risiko & IMP-Unit.",
     pembahasanHalaman2:
-      "Evaluasi Ketepatan Pelaporan PIC Data & Pelaporan IKP:\n- Monitoring kepatuhan penginputan data bulanan oleh PIC Data setiap ruangan.\n- Evaluasi pelaporan insiden keselamatan pasien (IKP) dan tindak lanjut manajemen risiko.",
+      "4. Evaluasi Pelaporan Insiden Keselamatan Pasien (IKP) dan Survei Budaya Keselamatan Pasien.\n5. Validasi ketepatan waktu pelaporan data unit pada aplikasi OPTIMUS.",
     rekomendasi:
-      "Rekomendasi Tindak Lanjut Rapat:\n1. Melaksanakan siklus PDSA pada indikator mutu yang belum mencapai target.\n2. Meningkatkan supervisi berjenjang oleh Kasie dan Kepala Ruangan.\n3. Umpan balik (feedback) capaian mutu disampaikan ke seluruh unit pelayanan.",
+      "1. Pelaksanaan tindak lanjut PDSA untuk indikator mutu yang belum mencapai target.\n2. Supervisi berkala kepatuhan SOP pelayanan dan ketepatan penginputan data oleh PIC Data.",
+    daftarUndangan: DEFAULT_PESERTA_UNDANGAN_RSUD.map((u) => ({ ...u })),
     pesertaHadir: [
       { id: "att-1", nama: DEFAULT_DIREKTUR_NAME, unit: "Direktur UOBK RSUD Al-Mulk" },
-      { id: "att-2", nama: "Chrysman", unit: "Ketua Komite Mutu" },
-      { id: "att-3", nama: "Wiwin. K", unit: "Sub Komite Mutu" },
-      { id: "att-4", nama: "Adi Tresa Purnama", unit: "Staf Mutu (PIC Komite Mutu)" },
-      { id: "att-5", nama: "Giandeno Arianda", unit: "Staf Mutu" },
-      { id: "att-6", nama: "Bina Betiana", unit: "Mutu (Sekretaris)" },
+      { id: "att-2", nama: "dr. Chrysman Andreria Hatulely", unit: "Ketua Tim Mutu" },
+      { id: "att-3", nama: "Wiwin Kusmiati, S.ST", unit: "Tim Peningkatan Mutu" },
+      { id: "att-4", nama: "Adi Tresa Purnama, A.M.Kep", unit: "Sekretaris Tim Mutu" },
+      { id: "att-5", nama: "Giandeno Arianda, S.K.M", unit: "Ketua Tim Manajemen Risiko" },
+      { id: "att-6", nama: "Yulia Pratiwi, A.Md.Kep", unit: "Tim Keselamatan Pasien & Notulis" },
       { id: "att-7", nama: "dr. Nurul Iman", unit: "Ketua PPI" },
-      { id: "att-8", nama: "Visi Fisnawati", unit: "IPCN" },
     ],
     dokumentasiFotos: [
       "/uploads/1787696191215_s6unn.jpg",
       "/uploads/1787696199997_8dhfeg.jpg",
-      "/uploads/1787697365941_nt2cyo.jpg",
     ],
     statusRtl: "Selesai",
     createdAt: new Date().toISOString(),
@@ -267,9 +273,42 @@ export default function RapatKoordinasiPage() {
       void syncMutuData();
     }, 0);
 
+    const realtimeChannel = supabase
+      .channel("rapat-realtime-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "indicator_inputs" },
+        () => {
+          void syncMutuData();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "master_indikator" },
+        () => {
+          void syncMutuData();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "manajemen_risiko" },
+        () => {
+          void syncMutuData();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "survei_budaya" },
+        () => {
+          void syncMutuData();
+        },
+      )
+      .subscribe();
+
     return () => {
       active = false;
       window.clearTimeout(timer);
+      supabase.removeChannel(realtimeChannel);
     };
   }, [setDataMutuList, setIndicatorProfiles]);
 
@@ -343,8 +382,9 @@ export default function RapatKoordinasiPage() {
       buildRapatPresentationDeck({
         reportModel,
         rapatRecord: activeRecord,
+        dataMutuList,
       }),
-    [reportModel, activeRecord],
+    [reportModel, activeRecord, dataMutuList],
   );
 
   const handleOpenNewForm = () => {
@@ -355,6 +395,13 @@ export default function RapatKoordinasiPage() {
   const handleOpenEditForm = (rec: RapatKoordinasiRecord) => {
     setEditingDraft({
       ...rec,
+      klasifikasiSurat: rec.klasifikasiSurat || "Biasa",
+      tujuanTempat: rec.tujuanTempat || "Tempat",
+      acaraRapat: rec.acaraRapat || rec.perihalSurat || rec.judulRapat,
+      pengundangNip: rec.pengundangNip ?? "",
+      pimpinanPertemuanNip: rec.pimpinanPertemuanNip ?? "",
+      notulisNip: rec.notulisNip ?? "",
+      daftarUndangan: (rec.daftarUndangan || []).map((u) => ({ ...u })),
       pesertaHadir: rec.pesertaHadir.map((p) => ({ ...p })),
       dokumentasiFotos: [...(rec.dokumentasiFotos || [])],
     });
@@ -401,25 +448,47 @@ export default function RapatKoordinasiPage() {
 
   const handleAutoPullMutuSummary = () => {
     if (!editingDraft) return;
-    if (!dataMutuList || dataMutuList.length === 0) {
-      setEditingDraft({
-        ...editingDraft,
-        pembahasanHalaman1:
-          editingDraft.pembahasanHalaman1 +
-          "\n\nRingkasan Data Mutu Aplikasi OPTIMUS:\n- Seluruh unit telah tersinkronisasi dengan sistem pelaporan indikator mutu (INM, IMP-RS, IMP-Unit, dan SPM).",
-      });
-      return;
-    }
-    const sampleLines = dataMutuList
-      .slice(0, 6)
-      .map(
-        (item, idx) =>
-          `${idx + 1}. [${item.kategori}] ${item.indikator_name || item.indikator_id} (${item.unit}) — Capaian: ${item.capaian}% (Target: ${item.target || "100%"})`,
-      )
-      .join("\n");
+    const periodLabel = reportModel.period.shortPeriodTitle || reportModel.period.periodKey;
+    const inmUnmet = reportModel.inmList.filter((i) => i.isMet === false && i.currYearAvg !== null);
+    const impRsUnmet = reportModel.impRsList.filter((i) => i.isMet === false && i.avgValue !== null);
+    const impUnitUnmet = reportModel.impUnitRows.filter((i) => i.isMet === false);
+    const ikpT = reportModel.ikp.totals;
+
+    const pembahasan1 = [
+      `1. Capaian INM (${periodLabel}) yang belum tercapai (${inmUnmet.length} dari ${reportModel.inmList.length}):`,
+      inmUnmet.length > 0
+        ? inmUnmet.map((i) => `   - ${i.title} (${i.currYearAvg}% / target ${i.targetText})`).join("\n")
+        : "   - Seluruh indikator INM yang terukur telah mencapai target standar.",
+      "",
+      `2. Capaian IMP-RS (${periodLabel}) yang belum tercapai (${impRsUnmet.length} dari ${reportModel.impRsList.length}):`,
+      impRsUnmet.length > 0
+        ? impRsUnmet.map((i) => `   - ${i.indicatorTitle} (${i.avgValue}% / target ${i.targetText})`).join("\n")
+        : "   - Seluruh indikator IMP-RS yang terukur telah mencapai target.",
+      "",
+      `3. Indikator Manajemen Risiko (${reportModel.priorityRisks.length} profil risiko prioritas unit RSUD Al-Mulk).`,
+    ].join("\n");
+
+    const pembahasan2 = [
+      `4. Capaian IMP-Unit yang belum tercapai (${impUnitUnmet.length} dari ${reportModel.impUnitRows.length} indikator):`,
+      impUnitUnmet.length > 0
+        ? impUnitUnmet
+            .slice(0, 12)
+            .map((i) => `   - ${i.title} (${i.capaianText} / target ${i.standar})`)
+            .join("\n")
+        : "   - Seluruh indikator IMP-Unit yang terukur mencapai target.",
+      "",
+      `5. Insiden Keselamatan Pasien (${periodLabel}) — Total ${ikpT.total} laporan:`,
+      `   - Jenis KNC : ${ikpT.knc}`,
+      `   - Jenis KTC : ${ikpT.ktc}`,
+      `   - Jenis KTD : ${ikpT.ktd}`,
+      `   - Jenis KPC : ${ikpT.kpc}`,
+      `   - Sentinel  : ${ikpT.sentinel}`,
+    ].join("\n");
+
     setEditingDraft({
       ...editingDraft,
-      pembahasanHalaman1: `Rekapitulasi Capaian Indikator Mutu Rumah Sakit:\n${sampleLines}`,
+      pembahasanHalaman1: pembahasan1,
+      pembahasanHalaman2: pembahasan2,
     });
   };
 
@@ -739,7 +808,41 @@ export default function RapatKoordinasiPage() {
 
       {/* SHEET 2: BERKAS UMAN & NOTULEN (F4) */}
       {activeSheet === "uman" && (
-        <div data-testid="rapat-panel-uman">
+        <div data-testid="rapat-panel-uman" className="space-y-4">
+          <div className="no-print bg-white rounded-2xl border border-slate-200/80 drop-shadow-card px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-slate-900 truncate">
+                Format Resmi UMAN &amp; Notulen UOBK RSUD Al-Mulk (Ukuran F4)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleOpenEditForm(activeRecord)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold transition-colors cursor-pointer"
+              >
+                <Edit3 size={14} />
+                Sesuaikan Isi UMAN &amp; Notulen
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenNewForm}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition-colors cursor-pointer"
+              >
+                <Plus size={14} />
+                Buat Berkas Baru
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#10a37f] hover:bg-[#0e8f6e] text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer"
+              >
+                <Printer size={14} />
+                Cetak / Simpan PDF (F4)
+              </button>
+            </div>
+          </div>
+
           <OfficialRapatDocument
             record={activeRecord}
             onUpdatePhoto={handleUpdateActivePhoto}
@@ -767,10 +870,10 @@ export default function RapatKoordinasiPage() {
             <div className="bg-[#10a37f] px-6 py-4 flex items-center justify-between text-white shrink-0">
               <div>
                 <h3 className="font-extrabold text-base md:text-lg tracking-wide">
-                  Form Input &amp; Edit Berkas Rapat Komite Mutu (Format F4 Akreditasi)
+                  Form Input &amp; Edit Berkas Rapat Komite Mutu (Format Resmi F4 UOBK RSUD Al-Mulk)
                 </h3>
                 <p className="text-xs text-emerald-100 font-medium">
-                  Otomatis menyusun 5 Lembar F4 (Margin 2,5 cm): Surat Undangan, Daftar Hadir 14 Baris, Dokumentasi 3 Foto, serta Tabel Notulen &amp; Rekomendasi.
+                  Menyusun berkas UMAN resmi: Surat Undangan, Lampiran Daftar Peserta Undangan, Daftar Hadir 25 Baris, Notulen Pertemuan (Hal. 1–2), dan Dokumentasi Kegiatan.
                 </p>
               </div>
               <button
@@ -849,6 +952,21 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Klasifikasi Surat
+                    </label>
+                    <input
+                      type="text"
+                      value={editingDraft.klasifikasiSurat || "Biasa"}
+                      onChange={(e) =>
+                        setEditingDraft({ ...editingDraft, klasifikasiSurat: e.target.value })
+                      }
+                      placeholder="Biasa"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
                       Tanggal Surat Undangan
                     </label>
                     <input
@@ -864,18 +982,49 @@ export default function RapatKoordinasiPage() {
                     />
                   </div>
 
-                  <div>
+                  <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Kepada Yth. (Tujuan Undangan)
+                      Perihal Surat &amp; Acara Rapat
                     </label>
                     <input
                       type="text"
-                      value={editingDraft.kepadaYth}
+                      value={editingDraft.perihalSurat}
                       onChange={(e) =>
-                        setEditingDraft({ ...editingDraft, kepadaYth: e.target.value })
+                        setEditingDraft({
+                          ...editingDraft,
+                          perihalSurat: e.target.value,
+                          acaraRapat: e.target.value,
+                        })
                       }
+                      placeholder="Contoh: Rapat evaluasi capaian mutu semester 1 dan sosialisasi survey budaya"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Kepada Yth. / Di Tempat
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={editingDraft.kepadaYth}
+                        onChange={(e) =>
+                          setEditingDraft({ ...editingDraft, kepadaYth: e.target.value })
+                        }
+                        placeholder="Nama-nama terlampir"
+                        className="col-span-2 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                      />
+                      <input
+                        type="text"
+                        value={editingDraft.tujuanTempat || "Tempat"}
+                        onChange={(e) =>
+                          setEditingDraft({ ...editingDraft, tujuanTempat: e.target.value })
+                        }
+                        placeholder="Tempat"
+                        className="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -914,7 +1063,7 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Waktu Rapat
+                      Pukul / Waktu Rapat
                     </label>
                     <input
                       type="text"
@@ -922,6 +1071,7 @@ export default function RapatKoordinasiPage() {
                       onChange={(e) =>
                         setEditingDraft({ ...editingDraft, waktuRapat: e.target.value })
                       }
+                      placeholder="09:00 WIB s/d selesai"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
                     />
                   </div>
@@ -956,6 +1106,7 @@ export default function RapatKoordinasiPage() {
                           pengundangJabatan: e.target.value,
                         })
                       }
+                      placeholder="Ketua Tim Mutu"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
                     />
                   </div>
@@ -979,22 +1130,144 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Status Tindak Lanjut (RTL)
+                      NIP Penandatangan Undangan
                     </label>
-                    <select
-                      value={editingDraft.statusRtl}
+                    <input
+                      type="text"
+                      value={editingDraft.pengundangNip || ""}
                       onChange={(e) =>
                         setEditingDraft({
                           ...editingDraft,
-                          statusRtl: e.target.value as "Proses" | "Selesai",
+                          pengundangNip: e.target.value,
                         })
                       }
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
-                    >
-                      <option value="Selesai">Selesai Ditindaklanjuti</option>
-                      <option value="Proses">Masih Dalam Proses</option>
-                    </select>
+                      placeholder="1993100820201211007"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    />
                   </div>
+                </div>
+
+                {/* Lampiran Daftar Peserta Undangan (Halaman 2-3 PDF) */}
+                <div className="pt-3 border-t border-slate-200/80 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-extrabold text-slate-800">
+                        Lampiran Daftar Peserta Undangan ({(editingDraft.daftarUndangan || []).length} Unit/Nama)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Menampilkan tabel NO | UNIT/BIDANG/PROFESI | NAMA setelah Surat Undangan. Kosongkan jika undangan tanpa lampiran.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingDraft({
+                            ...editingDraft,
+                            daftarUndangan: DEFAULT_PESERTA_UNDANGAN_RSUD.map((u) => ({ ...u })),
+                          })
+                        }
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        Muat 38 Unit Resmi RSUD
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingDraft({
+                            ...editingDraft,
+                            daftarUndangan: [
+                              ...(editingDraft.daftarUndangan || []),
+                              { id: `und-${Date.now()}`, unit: "", nama: "" },
+                            ],
+                          })
+                        }
+                        className="px-2.5 py-1.5 rounded-lg bg-[#10a37f] text-white text-[11px] font-extrabold cursor-pointer"
+                      >
+                        + Tambah Baris Undangan
+                      </button>
+                      {(editingDraft.daftarUndangan || []).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingDraft({ ...editingDraft, daftarUndangan: [] })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold cursor-pointer"
+                        >
+                          Kosongkan
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {(editingDraft.daftarUndangan || []).length > 0 && (
+                    <div className="max-h-52 overflow-y-auto border border-slate-300 rounded-xl bg-white">
+                      <table className="w-full border-collapse text-xs">
+                        <thead className="sticky top-0 bg-slate-100 text-slate-800 font-extrabold">
+                          <tr>
+                            <th className="border-b border-r border-slate-300 py-1.5 px-2 w-10 text-center">No</th>
+                            <th className="border-b border-r border-slate-300 py-1.5 px-2.5 text-left">Unit / Bidang / Profesi</th>
+                            <th className="border-b border-r border-slate-300 py-1.5 px-2.5 text-left">Nama</th>
+                            <th className="border-b border-slate-300 py-1.5 px-2 w-12 text-center">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(editingDraft.daftarUndangan || []).map((row, idx) => (
+                            <tr key={row.id || idx} className="border-b border-slate-200 last:border-b-0">
+                              <td className="border-r border-slate-200 px-2 py-1 text-center font-bold text-slate-500">
+                                {idx + 1}
+                              </td>
+                              <td className="border-r border-slate-200 p-1">
+                                <input
+                                  type="text"
+                                  value={row.unit}
+                                  placeholder="Unit/Bidang/Profesi..."
+                                  onChange={(e) => {
+                                    const nextList = (editingDraft.daftarUndangan || []).map((item, i) =>
+                                      i === idx ? { ...item, unit: e.target.value } : item,
+                                    );
+                                    setEditingDraft({ ...editingDraft, daftarUndangan: nextList });
+                                  }}
+                                  className="w-full px-2 py-1 text-xs font-medium text-slate-800 outline-none focus:bg-emerald-50/40 rounded"
+                                />
+                              </td>
+                              <td className="border-r border-slate-200 p-1">
+                                <input
+                                  type="text"
+                                  value={row.nama}
+                                  placeholder="Nama lengkap & gelar..."
+                                  onChange={(e) => {
+                                    const nextList = (editingDraft.daftarUndangan || []).map((item, i) =>
+                                      i === idx ? { ...item, nama: e.target.value } : item,
+                                    );
+                                    setEditingDraft({ ...editingDraft, daftarUndangan: nextList });
+                                  }}
+                                  className="w-full px-2 py-1 text-xs font-medium text-slate-800 outline-none focus:bg-emerald-50/40 rounded"
+                                />
+                              </td>
+                              <td className="p-1 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditingDraft({
+                                      ...editingDraft,
+                                      daftarUndangan: (editingDraft.daftarUndangan || []).filter(
+                                        (_, i) => i !== idx,
+                                      ),
+                                    })
+                                  }
+                                  className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                                  title="Hapus baris undangan"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1003,7 +1276,7 @@ export default function RapatKoordinasiPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
                     <Users size={15} className="text-emerald-600" />
-                    2. Daftar Hadir Rapat &amp; Pengesahan Direktur (Halaman 2)
+                    2. Daftar Hadir Pertemuan &amp; Pengesahan Direktur (Min. 25 Baris)
                   </h4>
 
                   <button
@@ -1254,7 +1527,7 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nama Pimpinan Rapat (Tanda Tangan Kiri Hal. 5)
+                      Nama Pimpinan Pertemuan (Tanda Tangan Kiri Notulen)
                     </label>
                     <input
                       type="text"
@@ -1271,7 +1544,25 @@ export default function RapatKoordinasiPage() {
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nama Notulen / Notulis (Tanda Tangan Kanan Hal. 5)
+                      NIP Pimpinan Pertemuan
+                    </label>
+                    <input
+                      type="text"
+                      value={editingDraft.pimpinanPertemuanNip || ""}
+                      onChange={(e) =>
+                        setEditingDraft({
+                          ...editingDraft,
+                          pimpinanPertemuanNip: e.target.value,
+                        })
+                      }
+                      placeholder="Opsional, contoh: 198011092003121002"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nama Notulen / Notulis (Tanda Tangan Kanan Notulen)
                     </label>
                     <input
                       type="text"
@@ -1285,6 +1576,87 @@ export default function RapatKoordinasiPage() {
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      NIP Notulen / Notulis
+                    </label>
+                    <input
+                      type="text"
+                      value={editingDraft.notulisNip || ""}
+                      onChange={(e) =>
+                        setEditingDraft({
+                          ...editingDraft,
+                          notulisNip: e.target.value,
+                        })
+                      }
+                      placeholder="Contoh: 198807052024212005"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 4: DOKUMENTASI FOTO PERTEMUAN */}
+              <div className="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-5 space-y-3">
+                <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-2">
+                  <Upload size={15} className="text-emerald-600" />
+                  4. Foto Dokumentasi Kegiatan (Tampil di Halaman DOKUMENTASI)
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {[0, 1].map((slotIdx) => {
+                    const src =
+                      editingDraft.dokumentasiFotos?.[slotIdx] ||
+                      (slotIdx === 0
+                        ? "/uploads/1787696191215_s6unn.jpg"
+                        : "/uploads/1787696199997_8dhfeg.jpg");
+                    return (
+                      <div
+                        key={slotIdx}
+                        className="bg-white border border-slate-200 rounded-xl p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-700">
+                            Foto Dokumentasi {slotIdx + 1}
+                          </span>
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-extrabold cursor-pointer">
+                            <Upload size={12} />
+                            Pilih Foto
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  if (typeof reader.result === "string") {
+                                    const nextFotos = [
+                                      editingDraft.dokumentasiFotos?.[0] || "/uploads/1787696191215_s6unn.jpg",
+                                      editingDraft.dokumentasiFotos?.[1] || "/uploads/1787696199997_8dhfeg.jpg",
+                                    ];
+                                    nextFotos[slotIdx] = reader.result;
+                                    setEditingDraft({
+                                      ...editingDraft,
+                                      dokumentasiFotos: nextFotos,
+                                    });
+                                  }
+                                };
+                                reader.readAsDataURL(file);
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={src}
+                          alt={`Preview Dokumentasi ${slotIdx + 1}`}
+                          className="w-full h-36 object-cover rounded-lg border border-slate-200 bg-slate-100"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

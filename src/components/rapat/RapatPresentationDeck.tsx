@@ -12,8 +12,26 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  LabelList,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
+import {
   PresentationDeckPayload,
   PresentationIndicatorRow,
+  PresentationInmDetailSlideData,
+  PresentationImpRsDetailSlideData,
+  PresentationImpUnitRow,
+  PresentationSlideMeta,
 } from "./rapatPresentationBuilder";
 
 const MONTH_OPTIONS = [
@@ -46,166 +64,335 @@ interface RapatPresentationDeckProps {
   isSyncingData?: boolean;
 }
 
-function StatusText({ status }: { status: PresentationIndicatorRow["status"] }) {
-  if (status === "Tercapai") {
-    return <span className="font-bold text-emerald-700">Tercapai</span>;
-  }
-  if (status === "Belum Tercapai") {
-    return <span className="font-bold text-rose-700">Belum Tercapai</span>;
-  }
-  return <span className="font-medium text-slate-400">Belum Input</span>;
-}
-
-function SlideFrame({
-  deck,
+/**
+ * Shared RSUD Al-Mulk 16:9 Slide Template Canvas matching the official PPTX master
+ * (`ppt_bg_waves.jpg` + optional top-right RSUD Al-Mulk logo mask).
+ */
+function OfficialSlideTemplate({
+  showTopRightLogo = true,
   slideIdx,
-  title,
-  subtitle,
+  totalSlides,
   children,
 }: {
-  deck: PresentationDeckPayload;
+  showTopRightLogo?: boolean;
   slideIdx: number;
-  title: string;
-  subtitle: string;
+  totalSlides: number;
   children: React.ReactNode;
 }) {
   return (
-    <div className="w-full h-full bg-white flex flex-col justify-between relative overflow-hidden select-none">
-      {/* Top Emerald Accent Strip */}
-      <div className="h-1.5 w-full bg-[#0F8A6B] shrink-0" />
+    <div className="w-full h-full bg-white relative overflow-hidden select-none flex flex-col justify-between font-sans text-slate-900">
+      {/* Official RSUD Al-Mulk Bottom Waves Background Template */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/rapat/ppt_bg_waves.jpg"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+      />
 
-      {/* Slide Header */}
-      <div className="px-6 sm:px-8 pt-3.5 pb-2.5 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
-        <div className="min-w-0">
-          <h3 className="text-base sm:text-xl font-extrabold text-[#064E3B] leading-tight truncate">
-            {title}
-          </h3>
-          <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">
-            {subtitle}
-          </p>
+      {/* White header mask to replace old UPT logo cleanly with UOBK RSUD Al-Mulk logo */}
+      <div
+        className="absolute top-0 right-0 bg-white pointer-events-none"
+        style={{ width: "21%", height: "23%" }}
+      />
+
+      {showTopRightLogo && (
+        <div
+          className="absolute z-10 pointer-events-none flex items-center justify-center bg-white"
+          style={{ top: "2.5%", right: "2.2%", width: "9.8%", height: "18.5%" }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/rapat/logo_rsud_almulk.png"
+            alt="RSUD Al-Mulk"
+            className="w-full h-full object-contain"
+          />
         </div>
-        <div className="text-right shrink-0">
-          <p className="text-[10px] sm:text-[11px] font-extrabold text-[#0F8A6B] tracking-wide">
-            {deck.meta.hospitalName}
-          </p>
-          <p className="text-[10px] text-slate-400">{deck.meta.periodTitle}</p>
-        </div>
-      </div>
+      )}
 
-      {/* Main Slide Body */}
-      <div className="flex-1 px-6 sm:px-8 py-3.5 overflow-hidden">{children}</div>
+      {/* Slide Foreground Content */}
+      <div className="relative z-10 flex-1 flex flex-col min-h-0">{children}</div>
 
-      {/* Footer */}
-      <div className="px-6 sm:px-8 py-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-500 shrink-0 bg-slate-50/70">
-        <span className="truncate">
-          Komite Mutu {deck.meta.hospitalName} · {deck.meta.periodTitle} ({deck.meta.periodRange})
-        </span>
-        <span className="font-bold text-[#0F8A6B] tabular-nums shrink-0">
-          Slide {slideIdx + 1} / {deck.slides.length}
-        </span>
-      </div>
+      {/* Subtle Slide Counter Badge bottom-right inside wave */}
+      <span className="relative z-10 self-end px-3 pb-1 text-[9px] font-bold text-white/95 drop-shadow-xs tabular-nums">
+        {slideIdx + 1} / {totalSlides}
+      </span>
     </div>
   );
 }
 
-function IndicatorMiniTable({ rows }: { rows: PresentationIndicatorRow[] }) {
-  return (
-    <div className="border border-slate-200 rounded-lg overflow-hidden">
-      <table className="w-full border-collapse text-[10px] sm:text-[11px]">
-        <thead>
-          <tr className="bg-[#064E3B] text-white font-bold">
-            <th className="py-1.5 px-2 text-center w-14">Kode</th>
-            <th className="py-1.5 px-2 text-left">Indikator Mutu</th>
-            <th className="py-1.5 px-2 text-center w-16">Target</th>
-            <th className="py-1.5 px-2 text-center w-20">Capaian</th>
-            <th className="py-1.5 px-2 text-center w-24">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr
-              key={`${r.code}-${i}`}
-              className={i % 2 === 0 ? "bg-white" : "bg-slate-50/80"}
-            >
-              <td className="py-1.5 px-2 text-center font-bold text-slate-800 border-t border-slate-100">
-                {r.code}
-              </td>
-              <td className="py-1.5 px-2 text-left text-slate-800 border-t border-slate-100 leading-snug">
-                {r.title}
-              </td>
-              <td className="py-1.5 px-2 text-center text-slate-600 tabular-nums border-t border-slate-100">
-                {r.target}
-              </td>
-              <td className="py-1.5 px-2 text-center font-extrabold text-slate-900 tabular-nums border-t border-slate-100">
-                {r.capaianText}
-              </td>
-              <td className="py-1.5 px-2 text-center border-t border-slate-100">
-                <StatusText status={r.status} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function HorizontalComparisonBars({
-  title,
+function OfficeSummaryTable({
   rows,
+  headerColor = "#4472C4",
+  avgHeaderLabel,
+  compact = false,
 }: {
-  title: string;
   rows: PresentationIndicatorRow[];
+  headerColor?: string;
+  avgHeaderLabel: string;
+  compact?: boolean;
 }) {
   return (
-    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col justify-between h-full">
-      <p className="text-[11px] font-extrabold text-[#064E3B] mb-2">{title}</p>
-      <div className="space-y-2 flex-1 flex flex-col justify-center">
-        {rows.map((row) => {
-          const val = Math.max(0, Math.min(100, row.capaianNum ?? 0));
-          const target = Math.max(0, Math.min(100, row.targetNum));
-          const barColor =
-            row.status === "Tercapai"
-              ? "bg-[#10A37F]"
-              : row.status === "Belum Tercapai"
-                ? "bg-rose-500"
-                : "bg-slate-300";
+    <table
+      className={`w-full border-collapse border border-white/80 ${
+        compact ? "text-[9.5px] sm:text-[10.5px]" : "text-[9px] sm:text-[10px]"
+      }`}
+    >
+      <thead>
+        <tr style={{ backgroundColor: headerColor }} className="text-white font-bold">
+          <th className="py-1 px-1.5 text-center border border-white/70 w-8">No</th>
+          <th className="py-1 px-2 text-left border border-white/70">Indikator</th>
+          <th className="py-1 px-2 text-center border border-white/70 w-20">Standar</th>
+          <th className="py-1 px-2 text-center border border-white/70 w-36">{avgHeaderLabel}</th>
+          <th className="py-1 px-2 text-center border border-white/70 w-28">Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, idx) => {
+          const zebra = idx % 2 === 0 ? "#D9E2F3" : "#EDF2FA";
+          const ketText =
+            r.status === "Tercapai"
+              ? "Tercapai"
+              : r.status === "Belum Tercapai"
+                ? "Belum tercapai"
+                : "Belum Input";
+          const isUnmet = r.status === "Belum Tercapai";
           return (
-            <div key={row.code} className="space-y-0.5">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="font-bold text-slate-700">{row.code}</span>
-                <span className="font-bold text-slate-900 tabular-nums">
-                  {row.capaianText}{" "}
-                  <span className="text-slate-400 font-normal">/ {row.target}</span>
-                </span>
-              </div>
-              <div className="relative h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-                  style={{ width: `${val}%` }}
-                />
-                <div
-                  className="absolute top-0 bottom-0 w-0.5 bg-slate-700/70"
-                  style={{ left: `${target}%` }}
-                  title={`Target ${row.target}`}
-                />
-              </div>
-            </div>
+            <tr key={`${r.code}-${idx}`} style={{ backgroundColor: zebra }}>
+              <td className="py-0.5 px-1.5 text-center border border-white/90 font-semibold text-slate-900 tabular-nums">
+                {idx + 1}
+              </td>
+              <td className="py-0.5 px-2 text-left border border-white/90 text-slate-900 leading-tight">
+                {r.title}
+              </td>
+              <td className="py-0.5 px-2 text-center border border-white/90 text-slate-900 font-medium tabular-nums">
+                {r.target}
+              </td>
+              <td className="py-0.5 px-2 text-center border border-white/90 font-bold text-slate-900 tabular-nums">
+                {r.capaianText}
+              </td>
+              <td
+                className={`py-0.5 px-2 text-center border border-white/90 font-bold ${
+                  isUnmet
+                    ? "text-red-600"
+                    : r.status === "Tercapai"
+                      ? "text-slate-900"
+                      : "text-slate-400 font-medium"
+                }`}
+              >
+                {ketText}
+              </td>
+            </tr>
           );
         })}
-      </div>
-      <div className="flex items-center justify-end gap-3 pt-2 mt-1 border-t border-slate-200 text-[9px] text-slate-500">
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2.5 h-2 rounded-xs bg-[#10A37F] inline-block" /> Tercapai
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-2.5 h-2 rounded-xs bg-rose-500 inline-block" /> Belum
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="w-0.5 h-2.5 bg-slate-700 inline-block" /> Garis Target
-        </span>
+      </tbody>
+    </table>
+  );
+}
+
+function SlideLineTrendChart({
+  labels,
+  values,
+  targetNum,
+  height = 175,
+}: {
+  labels: string[];
+  values: Array<number | null>;
+  targetNum: number;
+  height?: number;
+}) {
+  const data = labels.map((lbl, idx) => ({
+    bulan: lbl.length > 5 && labels.length > 6 ? lbl.slice(0, 3) : lbl,
+    Capaian: values[idx] ?? 0,
+    Standar: targetNum,
+  }));
+
+  const maxVal = Math.max(100, targetNum, ...values.map((v) => v ?? 0));
+  const yMax = Math.ceil(maxVal / 10) * 10;
+
+  return (
+    <div className="bg-white/95 border border-slate-300 rounded-md px-2.5 pt-2 pb-1">
+      <p className="text-center text-[10.5px] font-bold text-slate-700 mb-1">Capaian</p>
+      <div style={{ width: "100%", height }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data} margin={{ top: 14, right: 16, left: -16, bottom: 2 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <XAxis dataKey="bulan" interval={0} tick={{ fontSize: 9.5, fill: "#334155" }} />
+            <YAxis domain={[0, yMax]} tick={{ fontSize: 9.5, fill: "#334155" }} />
+            <Tooltip contentStyle={{ fontSize: "10.5px" }} />
+            <Legend wrapperStyle={{ fontSize: "10px" }} />
+            <Line
+              type="monotone"
+              dataKey="Capaian"
+              stroke="#4472C4"
+              strokeWidth={2.5}
+              dot={{ r: 3.5, fill: "#4472C4" }}
+              isAnimationActive={false}
+            >
+              <LabelList
+                dataKey="Capaian"
+                position="top"
+                style={{ fontSize: 8.5, fill: "#1e3a8a", fontWeight: 700 }}
+              />
+            </Line>
+            <Line
+              type="monotone"
+              dataKey="Standar"
+              stroke="#ED7D31"
+              strokeWidth={2}
+              dot={{ r: 3, fill: "#ED7D31" }}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
       </div>
     </div>
+  );
+}
+
+function InmDetailCanvas({
+  detail,
+  slideIdx,
+  totalSlides,
+}: {
+  detail: PresentationInmDetailSlideData;
+  slideIdx: number;
+  totalSlides: number;
+}) {
+  return (
+    <OfficialSlideTemplate showTopRightLogo slideIdx={slideIdx} totalSlides={totalSlides}>
+      <div className="px-5 pt-3 pb-1 pr-[12.5%]">
+        <h3 className="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight truncate">
+          {detail.index + 1}. {detail.title}
+        </h3>
+      </div>
+
+      <div className="grid grid-cols-12 gap-3.5 px-5 pb-2 flex-1 min-h-0">
+        {/* Left column: Line Chart (top) + Analisa (bottom) */}
+        <div className="col-span-5 flex flex-col gap-2 min-h-0">
+          <SlideLineTrendChart
+            labels={detail.monthLabels}
+            values={detail.monthValues}
+            targetNum={detail.targetNum}
+            height={178}
+          />
+          <div className="bg-white/95 border border-slate-200 rounded-lg p-2.5 flex-1 min-h-0 overflow-hidden">
+            <p className="text-[10.5px] sm:text-[11px] font-bold text-slate-900 mb-1">
+              {detail.title}
+            </p>
+            <p className="text-[9.5px] sm:text-[10.5px] text-slate-800 leading-snug text-justify">
+              {detail.analisa}
+            </p>
+          </div>
+        </div>
+
+        {/* Right column: PDSA 2-column 4-row table matching official PPT */}
+        <div className="col-span-7 flex flex-col min-h-0">
+          <table className="w-full h-full border-collapse border border-white text-[9.5px] sm:text-[10.5px]">
+            <tbody>
+              {(
+                [
+                  { label: "PLAN", items: detail.pdsa.plan, bg: "#E9EDF4" },
+                  { label: "DO", items: detail.pdsa.do, bg: "#F4F6FA" },
+                  { label: "STUDY", items: detail.pdsa.study, bg: "#E9EDF4" },
+                  { label: "ACTION", items: detail.pdsa.action, bg: "#F4F6FA" },
+                ] as const
+              ).map((row) => (
+                <tr key={row.label} style={{ backgroundColor: row.bg }}>
+                  <td
+                    style={{ backgroundColor: "#4472C4" }}
+                    className="w-20 border border-white text-white font-extrabold text-center align-middle px-2 py-1.5 tracking-wide"
+                  >
+                    {row.label}
+                  </td>
+                  <td className="border border-white px-2.5 py-1.5 align-middle text-slate-900 leading-snug">
+                    {row.items.length === 1 ? (
+                      <p>{row.items[0]}</p>
+                    ) : (
+                      <ul className="list-disc pl-4 space-y-0.5">
+                        {row.items.map((pt, i) => (
+                          <li key={i}>{pt}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </OfficialSlideTemplate>
+  );
+}
+
+function ImpRsDetailCanvas({
+  detail,
+  slideIdx,
+  totalSlides,
+}: {
+  detail: PresentationImpRsDetailSlideData;
+  slideIdx: number;
+  totalSlides: number;
+}) {
+  return (
+    <OfficialSlideTemplate showTopRightLogo slideIdx={slideIdx} totalSlides={totalSlides}>
+      <div className="px-6 pt-3 pb-1 pr-[12.5%]">
+        <h3 className="text-sm sm:text-base font-extrabold text-slate-900 uppercase tracking-wide leading-tight">
+          {detail.groupTitle}
+        </h3>
+        <p className="text-xs sm:text-sm font-bold text-slate-800 mt-0.5 leading-snug">
+          {detail.letterPrefix}
+          {detail.subTitle}
+        </p>
+      </div>
+
+      <div className="px-6 pb-2 flex-1 flex flex-col justify-between gap-2.5 min-h-0">
+        <div className="max-w-[74%] w-full mx-auto">
+          <SlideLineTrendChart
+            labels={detail.monthLabels}
+            values={detail.monthValues}
+            targetNum={detail.targetNum}
+            height={172}
+          />
+        </div>
+
+        {/* Two blue-accented boxes below: ANALISA (left) and TINDAK LANJUT (right) */}
+        <div className="grid grid-cols-12 gap-3.5 flex-1 min-h-0">
+          <div
+            style={{ backgroundColor: "#EBF2FB", borderColor: "#4472C4" }}
+            className="col-span-5 border-2 rounded-xl p-3 flex flex-col justify-start overflow-hidden"
+          >
+            <span
+              style={{ backgroundColor: "#4472C4" }}
+              className="inline-block self-start px-3 py-0.5 rounded text-white text-[10px] font-extrabold uppercase tracking-wide mb-1.5"
+            >
+              ANALISA
+            </span>
+            <p className="text-[10px] sm:text-[11px] text-slate-900 leading-snug text-justify">
+              {detail.analisa}
+            </p>
+          </div>
+
+          <div
+            style={{ backgroundColor: "#EBF2FB", borderColor: "#4472C4" }}
+            className="col-span-7 border-2 rounded-xl p-3 flex flex-col justify-start overflow-hidden"
+          >
+            <span
+              style={{ backgroundColor: "#4472C4" }}
+              className="inline-block self-start px-3 py-0.5 rounded text-white text-[10px] font-extrabold uppercase tracking-wide mb-1.5"
+            >
+              TINDAK LANJUT
+            </span>
+            <ul className="list-disc pl-4 space-y-1 text-[9.5px] sm:text-[10.5px] text-slate-900 leading-snug">
+              {detail.tindakLanjut.slice(0, 4).map((tl, i) => (
+                <li key={i}>{tl}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+    </OfficialSlideTemplate>
   );
 }
 
@@ -224,7 +411,8 @@ export default function RapatPresentationDeck({
   } | null>(null);
 
   const totalSlides = deck.slides.length;
-  const currentSlideMeta = deck.slides[activeSlideIdx] || deck.slides[0];
+  const safeSlideIdx = Math.min(activeSlideIdx, Math.max(0, totalSlides - 1));
+  const currentSlideMeta: PresentationSlideMeta = deck.slides[safeSlideIdx] || deck.slides[0];
 
   const goPrev = useCallback(() => {
     setActiveSlideIdx((idx) => Math.max(0, idx - 1));
@@ -283,7 +471,7 @@ export default function RapatPresentationDeck({
 
       setExportStatus({
         type: "ok",
-        text: `File PowerPoint "${deck.meta.fileName}" berhasil diunduh.`,
+        text: `File PowerPoint "${deck.meta.fileName}" (${totalSlides} Slide) berhasil diunduh.`,
       });
       window.setTimeout(() => setExportStatus(null), 5000);
     } catch (err) {
@@ -298,647 +486,496 @@ export default function RapatPresentationDeck({
   };
 
   const renderSlideCanvas = () => {
-    switch (activeSlideIdx) {
-      case 0:
-        // SLIDE 1: EXECUTIVE COVER
+    const slide = currentSlideMeta;
+    switch (slide.kind) {
+      case "cover":
         return (
-          <div className="w-full h-full bg-[#064E3B] text-white grid grid-cols-12 relative overflow-hidden select-none">
-            <div className="col-span-8 p-7 sm:p-10 flex flex-col justify-between z-10">
-              <div className="space-y-1">
-                <p className="text-[11px] sm:text-xs font-bold tracking-widest text-emerald-200 uppercase">
-                  {deck.meta.hospitalSubtitle}
-                </p>
-                <p className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                  {deck.meta.hospitalName}
-                </p>
-              </div>
-
-              <div className="space-y-3 my-auto py-4">
-                <h2 className="text-xl sm:text-3xl font-extrabold leading-tight text-white max-w-2xl">
-                  {deck.meta.meetingTitle}
-                </h2>
-                <p className="text-xs sm:text-sm font-extrabold text-emerald-300 tracking-wide uppercase">
-                  PERIODE EVALUASI: {deck.meta.periodBanner}
-                </p>
-              </div>
-
-              <div className="text-xs text-emerald-100/90 space-y-0.5">
-                <p className="font-semibold">
-                  {deck.meta.meetingDateFormatted} · {deck.meta.meetingTime}
-                </p>
-                <p>{deck.meta.meetingLocation}</p>
-              </div>
+          <OfficialSlideTemplate showTopRightLogo={false} slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            {/* Top-right Dual Logos: RSUD Al-Mulk + KARS Terakreditasi Paripurna */}
+            <div className="flex justify-end items-center gap-3 px-6 pt-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/rapat/logo_rsud_almulk.png"
+                alt="Logo RSUD Al-Mulk"
+                className="h-14 sm:h-16 w-auto object-contain bg-white"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/rapat/logo_kars_paripurna.png"
+                alt="Terakreditasi Paripurna KARS"
+                className="h-14 sm:h-16 w-auto object-contain bg-white"
+              />
             </div>
 
-            <div className="col-span-4 bg-[#0F8A6B] p-5 sm:p-7 flex items-center justify-center">
-              <div className="bg-white text-slate-900 rounded-xl p-4 sm:p-5 w-full shadow-lg space-y-3">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0F8A6B] border-b border-slate-100 pb-2">
-                  Identitas Paparan
-                </p>
-                <div className="space-y-2.5 text-[11px]">
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-semibold">Kategori Rapat</p>
-                    <p className="font-bold text-slate-900">{deck.meta.meetingCategory}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-semibold">Direktur Rumah Sakit</p>
-                    <p className="font-bold text-slate-900 leading-snug">{deck.meta.direkturNama}</p>
-                    <p className="text-[10px] text-slate-500 tabular-nums">
-                      NIP. {deck.meta.direkturNip}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-semibold">Pimpinan Rapat</p>
-                    <p className="font-bold text-slate-900">{deck.meta.pimpinanNama}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-semibold">Notulis</p>
-                    <p className="font-bold text-slate-900">{deck.meta.notulisNama}</p>
-                  </div>
-                </div>
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-10 pb-10">
+              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 uppercase tracking-wide leading-tight max-w-4xl">
+                UPAYA PENINGKATAN MUTU DAN KESELAMATAN PASIEN
+              </h2>
+              <p className="text-xl sm:text-3xl font-black text-slate-900 uppercase tracking-wide mt-2">
+                UOBK RSUD AL-MULK KOTA SUKABUMI
+              </p>
+              <div className="mt-5 px-5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-extrabold text-[#0F8A6B] tracking-wide uppercase">
+                {deck.meta.periodBanner}
               </div>
+              <p className="mt-2.5 text-[11px] sm:text-xs font-semibold text-slate-600">
+                {deck.meta.meetingDateFormatted} · {deck.meta.meetingLocation}
+              </p>
             </div>
-          </div>
+          </OfficialSlideTemplate>
         );
 
-      case 1:
-        // SLIDE 2: EXECUTIVE SUMMARY & AGENDA
+      case "pejuang_mutu":
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={1}
-            title={deck.slides[1].title}
-            subtitle={deck.slides[1].subtitle}
-          >
-            <div className="h-full flex flex-col gap-3.5">
-              <div className="grid grid-cols-4 gap-3 shrink-0">
-                {deck.executiveKpis.map((kpi) => {
-                  const accentText =
-                    kpi.tone === "emerald"
-                      ? "text-[#0F8A6B]"
-                      : kpi.tone === "blue"
-                        ? "text-blue-700"
-                        : kpi.tone === "rose"
-                          ? "text-rose-700"
-                          : "text-amber-700";
-                  const topBar =
-                    kpi.tone === "emerald"
-                      ? "bg-[#0F8A6B]"
-                      : kpi.tone === "blue"
-                        ? "bg-blue-600"
-                        : kpi.tone === "rose"
-                          ? "bg-rose-600"
-                          : "bg-amber-600";
-                  return (
-                    <div
-                      key={kpi.label}
-                      className="bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex flex-col"
-                    >
-                      <div className={`h-1.5 w-full ${topBar}`} />
-                      <div className="p-3 space-y-1">
-                        <p className="text-[10px] font-bold text-slate-600 leading-tight">
-                          {kpi.label}
-                        </p>
-                        <p className={`text-2xl sm:text-3xl font-black tabular-nums ${accentText}`}>
-                          {kpi.valueText}
-                        </p>
-                        <p className="text-[10px] text-slate-500 leading-snug">
-                          {kpi.sublabel}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="grid grid-cols-12 gap-5 px-6 py-4 flex-1 min-h-0 items-center">
+              <div className="col-span-5 h-full flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/rapat/struktur_organisasi_tim_mutu.jpg"
+                  alt="Struktur Organisasi Tim Mutu"
+                  className="max-h-full w-auto object-contain rounded-lg border border-slate-200 shadow-xs"
+                />
               </div>
 
-              <div className="grid grid-cols-12 gap-3.5 flex-1 min-h-0">
-                <div className="col-span-5 bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-4 flex flex-col">
-                  <h4 className="text-xs font-extrabold text-[#064E3B] mb-2">
-                    Susunan Acara Rapat
-                  </h4>
-                  <ol className="list-decimal pl-4 space-y-1.5 text-[11px] text-slate-800 leading-snug">
-                    {deck.agendaItems.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ol>
+              <div className="col-span-7 flex flex-col justify-center pr-8 space-y-5">
+                <div className="space-y-1">
+                  <h3 className="text-xl sm:text-3xl font-black text-slate-900 uppercase leading-tight">
+                    PEJUANG MUTU UNIT
+                    <br />
+                    UOBK RSUD AL MULK
+                    <br />
+                    KOTA SUKABUMI
+                  </h3>
                 </div>
-
-                <div className="col-span-7 bg-white border border-slate-200 rounded-xl p-4 flex flex-col">
-                  <h4 className="text-xs font-extrabold text-[#064E3B] mb-2">
-                    Sorotan Capaian Periode {deck.meta.periodTitle}
-                  </h4>
-                  <ul className="list-disc pl-4 space-y-2 text-[11px] text-slate-700 leading-snug">
-                    {deck.executiveHighlights.map((h, i) => (
-                      <li key={i}>{h}</li>
-                    ))}
-                  </ul>
+                <div className="space-y-3 text-sm sm:text-lg text-slate-800 bg-white/85 rounded-xl p-4 border border-slate-200/90">
+                  <p>
+                    <strong className="text-[#064E3B]">Penanggung Jawab:</strong> Kepala Instalasi /
+                    Kepala Unit
+                  </p>
+                  <p>
+                    <strong className="text-[#064E3B]">Validator:</strong> Tim Mutu
+                  </p>
+                  <p>
+                    <strong className="text-[#064E3B]">Pengumpul Data:</strong> Kepala Ruangan dan
+                    PIC Data Unit
+                  </p>
                 </div>
               </div>
             </div>
-          </SlideFrame>
+          </OfficialSlideTemplate>
         );
 
-      case 2:
-        // SLIDE 3: INM 1-7
+      case "inm_overview":
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={2}
-            title={deck.slides[2].title}
-            subtitle={deck.slides[2].subtitle}
-          >
-            <div className="grid grid-cols-12 gap-4 h-full items-stretch">
-              <div className="col-span-8">
-                <IndicatorMiniTable rows={deck.inmPart1} />
-              </div>
-              <div className="col-span-4">
-                <HorizontalComparisonBars
-                  title="Capaian vs Target (INM 1–7)"
-                  rows={deck.inmPart1}
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-7 pt-5 pb-3 pr-[13%]">
+              <h3 className="text-xl sm:text-3xl font-black text-slate-900 leading-tight">
+                (INM) Indikator Nasional Mutu
+                <span className="block text-base sm:text-xl font-extrabold text-[#0F8A6B] mt-0.5">
+                  PMK. NO 30 Tahun 2022
+                </span>
+              </h3>
+            </div>
+            <div className="grid grid-cols-2 gap-6 px-7 pb-4 flex-1 items-center">
+              <ol className="list-decimal pl-6 space-y-2 text-xs sm:text-sm font-bold text-slate-800 bg-white/85 rounded-xl p-4 border border-slate-200/80">
+                {deck.inmPart1.map((item) => (
+                  <li key={item.code}>{item.title}</li>
+                ))}
+              </ol>
+              <ol
+                start={8}
+                className="list-decimal pl-6 space-y-2 text-xs sm:text-sm font-bold text-slate-800 bg-white/85 rounded-xl p-4 border border-slate-200/80"
+              >
+                {deck.inmPart2.map((item) => (
+                  <li key={item.code}>{item.title}</li>
+                ))}
+              </ol>
+            </div>
+          </OfficialSlideTemplate>
+        );
+
+      case "inm_table_prev":
+        return (
+          <OfficialSlideTemplate showTopRightLogo={false} slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0">
+              <h3 className="text-center text-base sm:text-2xl font-black text-slate-900 uppercase mb-2">
+                {slide.title}
+              </h3>
+              <div className="flex-1 overflow-hidden">
+                <OfficeSummaryTable
+                  rows={deck.inmPrevTable}
+                  headerColor="#4472C4"
+                  avgHeaderLabel={`Rata-rata Capaian ${deck.meta.prevPeriodTitle}`}
                 />
               </div>
             </div>
-          </SlideFrame>
+          </OfficialSlideTemplate>
         );
 
-      case 3:
-        // SLIDE 4: INM 8-13
+      case "inm_table_curr":
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={3}
-            title={deck.slides[3].title}
-            subtitle={deck.slides[3].subtitle}
-          >
-            <div className="grid grid-cols-12 gap-4 h-full items-stretch">
-              <div className="col-span-8">
-                <IndicatorMiniTable rows={deck.inmPart2} />
+          <OfficialSlideTemplate showTopRightLogo={false} slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0">
+              <h3 className="text-center text-base sm:text-2xl font-black text-slate-900 uppercase mb-2">
+                {slide.title}
+              </h3>
+              <div className="flex-1 overflow-hidden">
+                <OfficeSummaryTable
+                  rows={deck.inmCurrTable}
+                  headerColor="#4472C4"
+                  avgHeaderLabel={`Rata-rata Capaian ${deck.meta.periodTitle}`}
+                />
               </div>
-              <div className="col-span-4 flex flex-col gap-3">
-                <div className="flex-1">
-                  <HorizontalComparisonBars
-                    title="Capaian vs Target (INM 8–13)"
-                    rows={deck.inmPart2}
-                  />
-                </div>
-                <div
-                  className={`rounded-xl border p-3 ${
-                    deck.inmSummary.unmetTitles.length > 0
-                      ? "bg-amber-50 border-amber-200"
-                      : "bg-emerald-50 border-emerald-200"
-                  }`}
-                >
-                  <p className="text-[11px] font-extrabold text-slate-900 mb-1">
-                    Fokus Evaluasi INM
-                  </p>
-                  {deck.inmSummary.unmetTitles.length > 0 ? (
-                    <ul className="list-disc pl-4 space-y-0.5 text-[10px] text-slate-800">
-                      {deck.inmSummary.unmetTitles.slice(0, 3).map((t, i) => (
-                        <li key={i} className="line-clamp-1">
-                          {t}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-[10px] text-emerald-900">
-                      Seluruh {deck.inmSummary.measured} INM terukur mencapai target ({deck.inmSummary.pctText}).
-                    </p>
-                  )}
+            </div>
+          </OfficialSlideTemplate>
+        );
+
+      case "inm_detail": {
+        const detail = deck.inmDetails[slide.refIndex ?? 0] || deck.inmDetails[0];
+        return (
+          <InmDetailCanvas
+            detail={detail}
+            slideIdx={safeSlideIdx}
+            totalSlides={totalSlides}
+          />
+        );
+      }
+
+      case "kemenkes_inm":
+        return (
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-7 pt-4 pb-2 flex-1 flex flex-col min-h-0 gap-2">
+              <div className="flex items-center justify-between pr-[12%]">
+                <h3 className="text-lg sm:text-2xl font-black text-slate-900">
+                  Pelaporan INM Ke KEMENKES
+                </h3>
+                <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-extrabold text-emerald-800">
+                  Data Input Aktif: {deck.inmSummary.measured}/13 INM ({deck.meta.periodTitle})
+                </span>
+              </div>
+              <div className="flex-1 min-h-0 flex items-center justify-center bg-white/90 rounded-xl border border-slate-200 p-2 overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/rapat/pelaporan_inm_kemenkes.png"
+                  alt="Monitoring Pelaporan INM ke Kemenkes"
+                  className="max-h-full w-auto object-contain"
+                />
+              </div>
+            </div>
+          </OfficialSlideTemplate>
+        );
+
+      case "imprs_cover":
+        return (
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-10">
+              <p className="text-4xl sm:text-6xl font-black text-[#0F8A6B] tracking-tight">
+                IMP-RS
+              </p>
+              <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 mt-2">
+                Indikator Mutu Prioritas Rumah Sakit
+              </h2>
+              <p className="mt-4 px-5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-bold text-[#064E3B]">
+                {deck.meta.periodTitle} · Capaian {deck.impRsSummary.met}/{deck.impRsSummary.measured} Terukur ({deck.impRsSummary.pctText})
+              </p>
+            </div>
+          </OfficialSlideTemplate>
+        );
+
+      case "imprs_table_1":
+        return (
+          <OfficialSlideTemplate showTopRightLogo={false} slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0">
+              <h3 className="text-center text-base sm:text-2xl font-black text-slate-900 uppercase mb-2">
+                {slide.title}
+              </h3>
+              <p className="text-xs font-extrabold text-[#4472C4] mb-1.5">
+                1. Indikator Sasaran Keselamatan Pasien (SKP 1 – SKP 6)
+              </p>
+              <div className="flex-1 overflow-hidden">
+                <OfficeSummaryTable
+                  rows={deck.impRsRows.slice(0, 6)}
+                  headerColor="#4472C4"
+                  avgHeaderLabel={`Rata-rata Capaian ${deck.meta.periodTitle}`}
+                  compact
+                />
+              </div>
+            </div>
+          </OfficialSlideTemplate>
+        );
+
+      case "imprs_table_2":
+        return (
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-6 pt-4 pb-2 flex flex-col flex-1 min-h-0">
+              <h3 className="text-left text-base sm:text-2xl font-black text-slate-900 uppercase mb-3 pr-[12%]">
+                {slide.title} (Lanjutan)
+              </h3>
+              <div className="flex-1 overflow-hidden space-y-3">
+                <OfficeSummaryTable
+                  rows={deck.impRsRows.slice(6)}
+                  headerColor="#4472C4"
+                  avgHeaderLabel={`Rata-rata Capaian ${deck.meta.periodTitle}`}
+                  compact
+                />
+                <div className="bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-xs text-slate-800 flex items-center justify-between">
+                  <span>
+                    <strong>5. Indikator Manajemen Risiko:</strong> FMEA kebersihan di lingkungan UOBK RSUD Al-Mulk
+                  </span>
+                  <span className="font-bold text-[#0F8A6B]">Terintegrasi Risiko</span>
                 </div>
               </div>
             </div>
-          </SlideFrame>
+          </OfficialSlideTemplate>
         );
 
-      case 4:
-        // SLIDE 5: IMP-RS & SKP 1-6
+      case "imprs_detail": {
+        const detail = deck.impRsDetails[slide.refIndex ?? 0] || deck.impRsDetails[0];
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={4}
-            title={deck.slides[4].title}
-            subtitle={deck.slides[4].subtitle}
-          >
-            <IndicatorMiniTable rows={deck.impRsRows.slice(0, 9)} />
-          </SlideFrame>
+          <ImpRsDetailCanvas
+            detail={detail}
+            slideIdx={safeSlideIdx}
+            totalSlides={totalSlides}
+          />
         );
+      }
 
-      case 5:
-        // SLIDE 6: IMP-UNIT
+      case "imprs_fmea":
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={5}
-            title={deck.slides[5].title}
-            subtitle={deck.slides[5].subtitle}
-          >
-            <div className="h-full flex flex-col gap-3">
-              <div className="grid grid-cols-4 gap-3 shrink-0">
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                  <p className="text-[10px] font-bold text-slate-500">Total IMP-Unit</p>
-                  <p className="text-xl font-black text-[#064E3B] tabular-nums">
-                    {deck.impUnitSummary.total}
-                  </p>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                  <p className="text-[10px] font-bold text-slate-500">Tercapai Target</p>
-                  <p className="text-xl font-black text-[#0F8A6B] tabular-nums">
-                    {deck.impUnitSummary.met}
-                  </p>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                  <p className="text-[10px] font-bold text-slate-500">Perlu Pembinaan</p>
-                  <p className="text-xl font-black text-rose-700 tabular-nums">
-                    {deck.impUnitSummary.unmet}
-                  </p>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-                  <p className="text-[10px] font-bold text-slate-500">Persentase Tercapai</p>
-                  <p className="text-xl font-black text-blue-700 tabular-nums">
-                    {deck.impUnitSummary.pctText}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3.5 flex-1 min-h-0">
-                <div>
-                  <p className="text-[11px] font-extrabold text-rose-700 mb-1.5">
-                    Indikator Unit Prioritas Perbaikan
-                  </p>
-                  {deck.impUnitSummary.priorityRows.length > 0 ? (
-                    <IndicatorMiniTable rows={deck.impUnitSummary.priorityRows} />
-                  ) : (
-                    <div className="border border-emerald-200 bg-emerald-50/70 rounded-lg p-4 text-xs text-emerald-900">
-                      Tidak ada indikator IMP-Unit di bawah target pada periode terpilih.
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-extrabold text-[#0F8A6B] mb-1.5">
-                    Indikator Unit Mencapai Target
-                  </p>
-                  {deck.impUnitSummary.topMetRows.length > 0 ? (
-                    <IndicatorMiniTable rows={deck.impUnitSummary.topMetRows} />
-                  ) : (
-                    <div className="border border-slate-200 bg-slate-50 rounded-lg p-4 text-xs text-slate-600">
-                      Belum ada data IMP-Unit terukur pada periode ini.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </SlideFrame>
-        );
-
-      case 6:
-        // SLIDE 7: PPI & HAIs
-        return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={6}
-            title={deck.slides[6].title}
-            subtitle={deck.slides[6].subtitle}
-          >
-            <div className="h-full flex flex-col gap-3.5">
-              <div className="grid grid-cols-3 gap-3 shrink-0">
-                <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-[#064E3B]">
-                    Kepatuhan Kebersihan Tangan
-                  </p>
-                  <p className="text-2xl font-black text-[#0F8A6B] tabular-nums mt-0.5">
-                    {deck.ppiSummary.hhCurrText}
-                  </p>
-                  <p className="text-[10px] text-slate-600">
-                    Target ≥ 85% · Sebelumnya: {deck.ppiSummary.hhPrevText}
-                  </p>
-                </div>
-                <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-[#064E3B]">
-                    Kepatuhan Penggunaan APD
-                  </p>
-                  <p className="text-2xl font-black text-[#0F8A6B] tabular-nums mt-0.5">
-                    {deck.ppiSummary.apdCurrText}
-                  </p>
-                  <p className="text-[10px] text-slate-600">
-                    Target 100% · Sebelumnya: {deck.ppiSummary.apdPrevText}
-                  </p>
-                </div>
-                <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3">
-                  <p className="text-[10px] font-bold text-[#064E3B]">
-                    Hand Hygiene Dokter / DPJP
-                  </p>
-                  <p className="text-2xl font-black text-[#0F8A6B] tabular-nums mt-0.5">
-                    {deck.ppiSummary.hhDokterText}
-                  </p>
-                  <p className="text-[10px] text-slate-600">SKP 5 · Pencegahan Infeksi</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-12 gap-3.5 flex-1 min-h-0">
-                <div className="col-span-8">
-                  <div className="border border-slate-200 rounded-lg overflow-hidden">
-                    <table className="w-full border-collapse text-[11px]">
-                      <thead>
-                        <tr className="bg-[#064E3B] text-white font-bold">
-                          <th className="py-2 px-3 text-left">Jenis Infeksi HAIs</th>
-                          <th className="py-2 px-2 text-center">Standar</th>
-                          <th className="py-2 px-2 text-center">Periode Lalu</th>
-                          <th className="py-2 px-2 text-center">Rata-rata Periode Ini</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {deck.ppiSummary.haisRows.map((h, i) => (
-                          <tr
-                            key={h.nama}
-                            className={i % 2 === 0 ? "bg-white" : "bg-slate-50/80"}
-                          >
-                            <td className="py-2 px-3 font-bold text-slate-900 border-t border-slate-100">
-                              {h.nama}
-                            </td>
-                            <td className="py-2 px-2 text-center text-slate-600 tabular-nums border-t border-slate-100">
-                              {h.standar}
-                            </td>
-                            <td className="py-2 px-2 text-center text-slate-600 tabular-nums border-t border-slate-100">
-                              {h.prevVal}
-                            </td>
-                            <td className="py-2 px-2 text-center font-extrabold text-[#0F8A6B] tabular-nums border-t border-slate-100">
-                              {h.avg}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div className="col-span-4 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
-                  <p className="text-xs font-extrabold text-[#064E3B] mb-1.5">
-                    Catatan Analisis PPI
-                  </p>
-                  <p className="text-[11px] text-slate-700 leading-relaxed line-clamp-8">
-                    {deck.ppiSummary.analisaSingkat ||
-                      "Surveilans angka HAIs dipantau berkala oleh IPCN dan Tim PPI."}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </SlideFrame>
-        );
-
-      case 7:
-        // SLIDE 8: SPM, CLINICAL PATHWAY & RAWAT INAP
-        return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={7}
-            title={deck.slides[7].title}
-            subtitle={deck.slides[7].subtitle}
-          >
-            <div className="grid grid-cols-12 gap-4 h-full">
-              <div className="col-span-7 flex flex-col gap-3">
-                <div className="border border-slate-200 rounded-lg overflow-hidden">
-                  <table className="w-full border-collapse text-[11px]">
-                    <thead>
-                      <tr className="bg-[#064E3B] text-white font-bold">
-                        <th className="py-2 px-3 text-left">Kelompok Bidang SPM</th>
-                        <th className="py-2 px-2 text-center">Total</th>
-                        <th className="py-2 px-2 text-center">Terukur</th>
-                        <th className="py-2 px-2 text-center">Tercapai</th>
-                        <th className="py-2 px-2 text-center">Capaian</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {deck.spmClusters.map((c, i) => (
-                        <tr
-                          key={c.domainTitle}
-                          className={i % 2 === 0 ? "bg-white" : "bg-slate-50/80"}
-                        >
-                          <td className="py-2 px-3 font-bold text-slate-900 border-t border-slate-100">
-                            {c.domainTitle}
-                          </td>
-                          <td className="py-2 px-2 text-center tabular-nums border-t border-slate-100">
-                            {c.total}
-                          </td>
-                          <td className="py-2 px-2 text-center tabular-nums border-t border-slate-100">
-                            {c.measured}
-                          </td>
-                          <td className="py-2 px-2 text-center font-bold text-[#0F8A6B] tabular-nums border-t border-slate-100">
-                            {c.met}
-                          </td>
-                          <td className="py-2 px-2 text-center font-extrabold text-[#064E3B] bg-emerald-50/70 tabular-nums border-t border-slate-100">
-                            {c.pctText}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="flex-1 bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-1.5">
-                  <p className="text-xs font-extrabold text-[#064E3B]">
-                    Evaluasi Panduan Praktik Klinik (PPK) / Clinical Pathway (CP)
-                  </p>
-                  <p className="text-sm font-black text-[#0F8A6B] tabular-nums">
-                    Capaian: {deck.cpAndRanap.cpAvgText} · Standar: {deck.cpAndRanap.cpTargetText} ·{" "}
-                    <StatusText status={deck.cpAndRanap.cpStatus} />
-                  </p>
-                  <p className="text-[11px] text-slate-700 leading-snug">
-                    {deck.spmSummary.unmetTitles.length > 0
-                      ? `Percepatan tindak lanjut SPM: ${deck.spmSummary.unmetTitles.slice(0, 3).join("; ")}.`
-                      : "Seluruh indikator SPM yang telah terinput pada periode ini berada dalam koridor standar."}
-                  </p>
-                </div>
-              </div>
-
-              <div className="col-span-5 flex flex-col">
-                <p className="text-xs font-extrabold text-[#064E3B] mb-2">
-                  Indikator Efisiensi Rawat Inap
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-7 pt-5 pb-3 flex-1 flex flex-col min-h-0 gap-3">
+              <div className="pr-[12%]">
+                <h3 className="text-lg sm:text-2xl font-black text-slate-900 uppercase">
+                  5. INDIKATOR MANAJEMEN RISIKO
+                </h3>
+                <p className="text-sm sm:text-lg font-bold text-[#0F8A6B] mt-0.5">
+                  FMEA kebersihan di lingkungan UOBK RSUD Al-Mulk
                 </p>
-                <div className="border border-slate-200 rounded-lg overflow-hidden">
-                  <table className="w-full border-collapse text-[11px]">
-                    <thead>
-                      <tr className="bg-[#064E3B] text-white font-bold">
-                        <th className="py-2 px-2.5 text-left">Indikator</th>
-                        <th className="py-2 px-2 text-center">Standar</th>
-                        <th className="py-2 px-2 text-center">Capaian</th>
+              </div>
+              <div className="flex-1 overflow-hidden bg-white/95 border border-slate-200 rounded-xl p-3">
+                <table className="w-full border-collapse text-[10px] sm:text-[11px]">
+                  <thead>
+                    <tr style={{ backgroundColor: "#4472C4" }} className="text-white font-bold">
+                      <th className="py-1.5 px-2 w-8 text-center">No</th>
+                      <th className="py-1.5 px-2 text-left">Unit Pemilik</th>
+                      <th className="py-1.5 px-2 text-left">Prioritas Risiko</th>
+                      <th className="py-1.5 px-2 text-left">Aksi Pengendalian</th>
+                      <th className="py-1.5 px-2 text-center w-28">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deck.safetyAndRisk.priorityRisks.map((r, i) => (
+                      <tr
+                        key={r.no}
+                        style={{ backgroundColor: i % 2 === 0 ? "#D9E2F3" : "#EDF2FA" }}
+                      >
+                        <td className="py-1.5 px-2 text-center font-bold border border-white">
+                          {r.no}
+                        </td>
+                        <td className="py-1.5 px-2 font-bold border border-white">{r.unit}</td>
+                        <td className="py-1.5 px-2 border border-white">{r.pernyataan}</td>
+                        <td className="py-1.5 px-2 border border-white">{r.kontrol}</td>
+                        <td className="py-1.5 px-2 text-center font-bold border border-white text-[#064E3B]">
+                          {r.skor}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {deck.cpAndRanap.ranapHighlights.map((r, i) => (
-                        <tr
-                          key={r.label}
-                          className={i % 2 === 0 ? "bg-white" : "bg-slate-50/80"}
-                        >
-                          <td className="py-2 px-2.5 font-bold text-slate-900 border-t border-slate-100">
-                            {r.label}
-                          </td>
-                          <td className="py-2 px-2 text-center text-slate-600 tabular-nums border-t border-slate-100">
-                            {r.standar}
-                          </td>
-                          <td className="py-2 px-2 text-center font-extrabold text-[#0F8A6B] tabular-nums border-t border-slate-100">
-                            {r.value}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
-          </SlideFrame>
+          </OfficialSlideTemplate>
         );
 
-      case 8:
-        // SLIDE 9: IKP, BUDAYA & MANAJEMEN RISIKO
+      case "imp_unit_table": {
+        const chunk: PresentationImpUnitRow[] =
+          deck.impUnitChunks[slide.refIndex ?? 0] || [];
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={8}
-            title={deck.slides[8].title}
-            subtitle={deck.slides[8].subtitle}
-          >
-            <div className="grid grid-cols-12 gap-4 h-full">
-              <div className="col-span-5 flex flex-col gap-3">
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex-1 flex flex-col justify-between">
-                  <p className="text-xs font-extrabold text-[#064E3B]">
-                    Distribusi Laporan IKP (Total: {deck.safetyAndRisk.ikpTotal})
-                  </p>
-                  <div className="grid grid-cols-5 gap-2 items-end h-32 pt-3">
-                    {deck.safetyAndRisk.ikpCounts.map((c) => {
-                      const maxVal = Math.max(
-                        1,
-                        ...deck.safetyAndRisk.ikpCounts.map((x) => x.jumlah),
-                      );
-                      const pct = Math.max(8, Math.round((c.jumlah / maxVal) * 100));
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-6 pt-3.5 pb-2 flex-1 flex flex-col min-h-0">
+              <h3 className="text-base sm:text-2xl font-black text-slate-900 uppercase mb-2 pr-[12%]">
+                {slide.title}
+              </h3>
+              <div className="flex-1 overflow-hidden">
+                <table className="w-full border-collapse border border-white text-[9.5px] sm:text-[10.5px]">
+                  <thead>
+                    <tr style={{ backgroundColor: "#C00000" }} className="text-white font-bold">
+                      <th className="py-1.5 px-2 text-center border border-white/80 w-10">No</th>
+                      <th className="py-1.5 px-2 text-left border border-white/80">Indikator</th>
+                      <th className="py-1.5 px-2 text-center border border-white/80 w-24">
+                        Standar
+                      </th>
+                      <th className="py-1.5 px-2 text-center border border-white/80 w-32">
+                        Rata-rata Capaian
+                      </th>
+                      <th className="py-1.5 px-2 text-center border border-white/80 w-28">
+                        Keterangan
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {chunk.map((row, idx) => {
+                      const zebra = idx % 2 === 0 ? "#F9E2E2" : "#FDF2F2";
+                      const isUnmet = row.isMet === false;
                       return (
-                        <div
-                          key={c.jenis}
-                          className="flex flex-col items-center justify-end h-full gap-1"
-                        >
-                          <span className="text-[11px] font-black text-slate-800 tabular-nums">
-                            {c.jumlah}
-                          </span>
-                          <div
-                            className={`w-full rounded-t-md ${
-                              c.jenis === "Sentinel"
-                                ? "bg-rose-600"
-                                : c.jenis === "KTD"
-                                  ? "bg-amber-500"
-                                  : "bg-[#10A37F]"
+                        <tr key={row.no} style={{ backgroundColor: zebra }}>
+                          <td className="py-1 px-2 text-center border border-white font-bold text-slate-900 tabular-nums">
+                            {row.no}
+                          </td>
+                          <td className="py-1 px-2 text-left border border-white text-slate-900 leading-tight">
+                            {row.title}
+                          </td>
+                          <td className="py-1 px-2 text-center border border-white text-slate-900 tabular-nums">
+                            {row.standar}
+                          </td>
+                          <td className="py-1 px-2 text-center border border-white font-bold text-slate-900 tabular-nums">
+                            {row.capaianText}
+                          </td>
+                          <td
+                            className={`py-1 px-2 text-center border border-white font-bold ${
+                              isUnmet
+                                ? "text-red-700"
+                                : row.isMet
+                                  ? "text-emerald-800"
+                                  : "text-slate-400"
                             }`}
-                            style={{ height: `${c.jumlah === 0 ? 6 : pct}%` }}
-                          />
-                          <span className="text-[10px] font-bold text-slate-600">
-                            {c.jenis}
-                          </span>
-                        </div>
+                          >
+                            {row.keterangan}
+                          </td>
+                        </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </OfficialSlideTemplate>
+        );
+      }
+
+      case "ikp_monitoring": {
+        const pieData =
+          deck.safetyAndRisk.ikpTotal > 0
+            ? deck.safetyAndRisk.ikpCounts.filter((c) => c.jumlah > 0)
+            : [{ jenis: "Nihil (0)", jumlah: 1, colorHex: "CBD5E1" }];
+        const details = deck.safetyAndRisk.incidentDetails;
+        return (
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="grid grid-cols-12 gap-3.5 px-5 pt-3 pb-2 flex-1 min-h-0">
+              {/* Left Column: Pie Chart + Monitoring IKP Kemenkes image */}
+              <div className="col-span-6 flex flex-col gap-2 min-h-0">
+                <div className="bg-white/95 border border-slate-200 rounded-xl p-2">
+                  <p className="text-center text-xs font-extrabold text-slate-900 uppercase">
+                    INSIDEN KESELAMATAN PASIEN (Total: {deck.safetyAndRisk.ikpTotal})
+                  </p>
+                  <div className="w-full h-[145px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={pieData}
+                          dataKey="jumlah"
+                          nameKey="jenis"
+                          cx="50%"
+                          cy="50%"
+                          outerRadius={46}
+                          isAnimationActive={false}
+                          label={({ name, value }) =>
+                            deck.safetyAndRisk.ikpTotal > 0 ? `${name}: ${value}` : "0 Insiden"
+                          }
+                        >
+                          {pieData.map((entry, idx) => (
+                            <Cell key={idx} fill={`#${entry.colorHex}`} />
+                          ))}
+                        </Pie>
+                        <Tooltip contentStyle={{ fontSize: "10.5px" }} />
+                        <Legend wrapperStyle={{ fontSize: "9.5px" }} />
+                      </PieChart>
+                    </ResponsiveContainer>
                   </div>
                 </div>
-
-                <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 space-y-1">
-                  <p className="text-[10px] font-extrabold text-[#064E3B] uppercase">
-                    Survei Budaya Keselamatan Pasien
-                  </p>
-                  <p className="text-lg font-black text-[#0F8A6B] tabular-nums">
-                    {deck.safetyAndRisk.budayaScoreText}
-                  </p>
-                  <p className="text-[10px] text-slate-700 leading-snug line-clamp-3">
-                    {deck.safetyAndRisk.ikpAnalisa}
-                  </p>
+                <div className="flex-1 min-h-0 bg-white border border-slate-200 rounded-xl p-1.5 flex items-center justify-center overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/rapat/monitoring_ikp_kemenkes.jpg"
+                    alt="Monitoring Status IKP Rumah Sakit"
+                    className="max-h-full w-auto object-contain"
+                  />
                 </div>
               </div>
 
-              <div className="col-span-7 flex flex-col">
-                <p className="text-xs font-extrabold text-[#064E3B] mb-2">
-                  Profil Risiko Prioritas Rumah Sakit
-                </p>
-                <div className="border border-slate-200 rounded-lg overflow-hidden">
-                  <table className="w-full border-collapse text-[10px]">
-                    <thead>
-                      <tr className="bg-[#064E3B] text-white font-bold">
-                        <th className="py-1.5 px-2 text-center w-8">No</th>
-                        <th className="py-1.5 px-2 text-left">Pernyataan Risiko &amp; Unit</th>
-                        <th className="py-1.5 px-2 text-center w-24">Status</th>
-                        <th className="py-1.5 px-2 text-left">Pengendalian</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {deck.safetyAndRisk.priorityRisks.map((r, i) => (
-                        <tr
-                          key={r.no}
-                          className={i % 2 === 0 ? "bg-white" : "bg-slate-50/80"}
-                        >
-                          <td className="py-1.5 px-2 text-center font-bold border-t border-slate-100">
-                            {r.no}
-                          </td>
-                          <td className="py-1.5 px-2 text-slate-900 border-t border-slate-100 leading-snug">
-                            <span className="font-semibold block">{r.pernyataan}</span>
-                            <span className="text-slate-500">({r.unit})</span>
-                          </td>
-                          <td className="py-1.5 px-2 text-center font-extrabold text-amber-800 bg-amber-50/80 border-t border-slate-100">
-                            {r.skor}
-                          </td>
-                          <td className="py-1.5 px-2 text-slate-700 border-t border-slate-100 leading-snug">
-                            {r.kontrol}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* Right Column: Live IKP descriptions + Narrative callout */}
+              <div className="col-span-6 flex flex-col gap-2.5 min-h-0 pr-[16%]">
+                <div className="bg-white/95 border border-slate-300 rounded-xl p-3 flex-1 overflow-hidden space-y-1.5 text-[10px] sm:text-[10.5px] leading-snug">
+                  <p className="font-extrabold text-[#064E3B] uppercase text-xs">
+                    Rincian Jenis IKP ({deck.meta.periodRange})
+                  </p>
+                  <p>
+                    <strong>Jenis KNC ({deck.safetyAndRisk.ikpCounts[0]?.jumlah ?? 0}):</strong>{" "}
+                    {details.knc.length > 0 ? details.knc.join("; ") : "Tidak ada kejadian KNC."}
+                  </p>
+                  <p>
+                    <strong>Jenis KTC ({deck.safetyAndRisk.ikpCounts[1]?.jumlah ?? 0}):</strong>{" "}
+                    {details.ktc.length > 0 ? details.ktc.join("; ") : "Tidak ada kejadian KTC."}
+                  </p>
+                  <p>
+                    <strong>Jenis KTD ({deck.safetyAndRisk.ikpCounts[2]?.jumlah ?? 0}):</strong>{" "}
+                    {details.ktd.length > 0 ? details.ktd.join("; ") : "Tidak ada kejadian KTD."}
+                  </p>
+                  <p>
+                    <strong>Jenis KPC ({deck.safetyAndRisk.ikpCounts[3]?.jumlah ?? 0}):</strong>{" "}
+                    {details.kpc.length > 0 ? details.kpc.slice(0, 3).join("; ") : "Tidak ada laporan KPC."}
+                  </p>
+                  <p>
+                    <strong>Sentinel ({deck.safetyAndRisk.ikpCounts[4]?.jumlah ?? 0})</strong> ·{" "}
+                    <span>Budaya Keselamatan: {deck.safetyAndRisk.budayaScoreText}</span>
+                  </p>
+                </div>
+
+                <div className="bg-slate-50/95 border border-slate-300 rounded-xl p-3 text-[10px] text-slate-800 leading-snug">
+                  <p className="font-bold text-slate-900 mb-0.5">Evaluasi Budaya &amp; Pelaporan:</p>
+                  <p className="line-clamp-4">{deck.safetyAndRisk.ikpAnalisa}</p>
                 </div>
               </div>
             </div>
-          </SlideFrame>
+          </OfficialSlideTemplate>
+        );
+      }
+
+      case "alur_ikp":
+        return (
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="px-7 pt-4 pb-2 flex-1 flex flex-col min-h-0 gap-2">
+              <h3 className="text-center text-lg sm:text-2xl font-black text-slate-900 uppercase pr-[10%]">
+                ALUR PELAPORAN INSIDEN INTERNAL
+              </h3>
+              <div className="flex-1 min-h-0 flex items-center justify-center bg-white/95 rounded-xl border border-slate-200 p-2 overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/rapat/alur_pelaporan_insiden.png"
+                  alt="Alur Pelaporan Insiden Internal RSUD Al-Mulk"
+                  className="max-h-full w-auto object-contain"
+                />
+              </div>
+            </div>
+          </OfficialSlideTemplate>
         );
 
       default:
-        // SLIDE 10: REKOMENDASI, RTL & PENUTUP
+        // closing
         return (
-          <SlideFrame
-            deck={deck}
-            slideIdx={9}
-            title={deck.slides[9].title}
-            subtitle={deck.slides[9].subtitle}
-          >
-            <div className="h-full flex flex-col justify-between gap-3">
-              <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                  <h4 className="text-xs font-extrabold text-[#064E3B] mb-2">
-                    Fokus Perbaikan Berdasarkan Capaian Periode
-                  </h4>
-                  <ol className="list-decimal pl-4 space-y-2 text-[11px] text-slate-800 leading-snug">
-                    {deck.recommendations.autoSystemActions.map((act, i) => (
-                      <li key={i}>{act}</li>
-                    ))}
-                  </ol>
-                </div>
-
-                <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
-                  <h4 className="text-xs font-extrabold text-[#064E3B] mb-2">
-                    Rekomendasi &amp; Tindak Lanjut Rapat Komite Mutu
-                  </h4>
-                  <ol className="list-decimal pl-4 space-y-1.5 text-[11px] text-slate-800 leading-snug">
-                    {deck.recommendations.meetingRecommendations.map((rec, i) => (
-                      <li key={i}>{rec}</li>
-                    ))}
-                  </ol>
-                </div>
-              </div>
-
-              <div className="bg-[#064E3B] text-white rounded-xl py-3 px-5 text-center shrink-0">
-                <p className="text-xs sm:text-sm font-extrabold tracking-wide uppercase">
-                  Terima Kasih — Komite Mutu {deck.meta.hospitalName} Kota Sukabumi
-                </p>
-                <p className="text-[11px] text-emerald-200 mt-0.5">
-                  Mengetahui: Direktur {deck.meta.hospitalName} — {deck.meta.direkturNama} (NIP.{" "}
-                  {deck.meta.direkturNip})
-                </p>
-              </div>
+          <OfficialSlideTemplate showTopRightLogo slideIdx={safeSlideIdx} totalSlides={totalSlides}>
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-10 pb-8">
+              <h2 className="text-3xl sm:text-5xl font-black text-slate-900">
+                Terima kasih ………………..
+              </h2>
+              <p className="mt-4 text-sm sm:text-base font-bold text-[#0F8A6B]">
+                Komite Mutu UOBK RSUD Al-Mulk Kota Sukabumi
+              </p>
+              <p className="text-xs text-slate-600 mt-1">
+                {deck.meta.periodTitle} ({deck.meta.periodRange}) · Mengetahui: {deck.meta.direkturNama}
+              </p>
             </div>
-          </SlideFrame>
+          </OfficialSlideTemplate>
         );
     }
   };
@@ -951,13 +988,12 @@ export default function RapatPresentationDeck({
           : "space-y-4"
       }
     >
-      {/* Fullscreen Top Controls */}
       {isFullscreen && (
         <div className="flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-3 text-xs">
             <span className="font-bold text-emerald-300">{deck.meta.periodTitle}</span>
             <span className="text-slate-500">·</span>
-            <span className="text-slate-300 truncate max-w-xl">{deck.meta.meetingTitle}</span>
+            <span className="text-slate-300 truncate max-w-xl">{currentSlideMeta.title}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -1011,7 +1047,7 @@ export default function RapatPresentationDeck({
             type="button"
             data-testid="pptx-prev-slide-btn"
             onClick={goPrev}
-            disabled={activeSlideIdx === 0}
+            disabled={safeSlideIdx === 0}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               isFullscreen
                 ? "bg-white/10 hover:bg-white/20 text-white"
@@ -1026,13 +1062,13 @@ export default function RapatPresentationDeck({
               isFullscreen ? "text-emerald-300" : "text-slate-700"
             }`}
           >
-            {activeSlideIdx + 1} / {totalSlides}
+            {safeSlideIdx + 1} / {totalSlides}
           </span>
           <button
             type="button"
             data-testid="pptx-next-slide-btn"
             onClick={goNext}
-            disabled={activeSlideIdx === totalSlides - 1}
+            disabled={safeSlideIdx === totalSlides - 1}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
               isFullscreen
                 ? "bg-white/10 hover:bg-white/20 text-white"
@@ -1052,36 +1088,38 @@ export default function RapatPresentationDeck({
         </p>
       </div>
 
-      {/* Horizontal Slide Picker Strip (Embedded Mode) */}
+      {/* Horizontal Scrollable Slide Navigator Strip for 38+ Slides */}
       {!isFullscreen && (
-        <div className="max-w-[1060px] mx-auto grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2">
-          {deck.slides.map((s, idx) => {
-            const isActive = idx === activeSlideIdx;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                data-testid={`pptx-thumb-${s.index}`}
-                onClick={() => setActiveSlideIdx(idx)}
-                className={`text-left px-2 py-2 rounded-xl border transition-all cursor-pointer overflow-hidden ${
-                  isActive
-                    ? "bg-[#064E3B] text-white border-[#064E3B] shadow-xs"
-                    : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40"
-                }`}
-              >
-                <span
-                  className={`block text-[10px] font-extrabold tabular-nums ${
-                    isActive ? "text-emerald-300" : "text-slate-400"
+        <div className="max-w-[1060px] mx-auto bg-white/80 border border-slate-200/80 rounded-2xl p-2.5">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {deck.slides.map((s, idx) => {
+              const isActive = idx === safeSlideIdx;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  data-testid={`pptx-thumb-${s.index}`}
+                  onClick={() => setActiveSlideIdx(idx)}
+                  className={`shrink-0 w-[108px] text-left px-2.5 py-2 rounded-xl border transition-all cursor-pointer overflow-hidden ${
+                    isActive
+                      ? "bg-[#064E3B] text-white border-[#064E3B] shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40"
                   }`}
                 >
-                  Slide {s.index}
-                </span>
-                <span className="block text-[10.5px] font-bold mt-0.5 leading-tight break-words line-clamp-2">
-                  {s.navTitle}
-                </span>
-              </button>
-            );
-          })}
+                  <span
+                    className={`block text-[10px] font-extrabold tabular-nums ${
+                      isActive ? "text-emerald-300" : "text-slate-400"
+                    }`}
+                  >
+                    Slide {s.index}
+                  </span>
+                  <span className="block text-[10.5px] font-bold mt-0.5 leading-tight truncate">
+                    {s.navTitle}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
@@ -1097,10 +1135,6 @@ export default function RapatPresentationDeck({
               <Presentation size={19} className="text-[#10a37f]" />
               Materi Presentasi PowerPoint Capaian Mutu Rumah Sakit
             </h3>
-            <p className="text-xs text-slate-500">
-              {totalSlides} Slide 16:9 · Periode {deck.meta.periodTitle} ({deck.meta.periodRange})
-              {isSyncingData ? " · Menyinkronkan data mutu..." : " · Terhubung data input mutu aktif"}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">

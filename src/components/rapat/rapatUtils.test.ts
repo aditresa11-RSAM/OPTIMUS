@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_DIREKTUR_NAME,
   DEFAULT_DIREKTUR_NIP,
+  DEFAULT_PESERTA_UNDANGAN_RSUD,
+  formatIndonesianDateComma,
   formatIndonesianDateLong,
   formatIndonesianDateWithDay,
+  formatSlashDate,
+  chunkTableRows,
   buildAttendanceRows,
   SEED_RAPAT_RECORDS,
 } from "./rapatUtils";
@@ -36,4 +40,14 @@ test("builds at least 14 attendance rows with alternating zig-zag signature plac
   assert.equal(rows[13].no, 14);
   assert.equal(rows[13].zigZagSide, "right");
   assert.equal(rows[13].nama, "");
+});
+
+test("formats official invitation & minutes dates and paginates 38 RSUD invitation recipients", () => {
+  assert.equal(formatIndonesianDateComma("2025-10-02"), "Kamis, 02 Oktober 2025");
+  assert.equal(formatSlashDate("2025-10-02"), "02 / 10 / 2025");
+  assert.equal(DEFAULT_PESERTA_UNDANGAN_RSUD.length, 38);
+  const chunks = chunkTableRows(DEFAULT_PESERTA_UNDANGAN_RSUD, 25);
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[0].length, 25);
+  assert.equal(chunks[1].length, 13);
 });

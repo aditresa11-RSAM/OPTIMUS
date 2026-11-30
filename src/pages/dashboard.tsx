@@ -999,12 +999,6 @@ export default function Dashboard() {
             <span className="text-xs sm:text-[13px] font-black text-slate-700 uppercase tracking-wide">
               REKAPITULASI CAPAIAN INDIKATOR MUTU RUMAH SAKIT
             </span>
-            {isCompareMode && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#10a37f]/10 text-[#10a37f] border border-[#10a37f]/25 text-[10px] font-black uppercase tracking-wider">
-                <GitCompare size={11} />
-                {baseShortTag} vs {currShortTag}
-              </span>
-            )}
           </div>
 
           {/* Filter Periode + Tombol Bandingkan Data */}
@@ -1113,7 +1107,7 @@ export default function Dashboard() {
             className="bg-white rounded-2xl border border-[#10a37f]/25 shadow-sm p-3 sm:p-4"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              {/* Left: Mode Skala Perbandingan Segmented Tabs */}
+              {/* Left: Judul Panel Perbandingan */}
               <div className="flex flex-wrap items-center gap-2.5">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-[#10a37f] text-white flex items-center justify-center shadow-xs shrink-0">
@@ -1124,29 +1118,9 @@ export default function Dashboard() {
                       Perbandingan Data Mutu RS
                     </p>
                     <p className="text-[10px] font-semibold text-slate-500">
-                      Per Bulan, Triwulan, Semester &amp; Tahunan
+                      Pilih Periode Pembanding vs Utama ({periodeMode === "Bulanan" ? "Per Bulan" : periodeMode})
                     </p>
                   </div>
-                </div>
-
-                <div className="inline-flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 gap-1">
-                  {(["Bulanan", "Triwulan", "Semester", "Tahunan"] as const).map(
-                    (mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        data-testid={`compare-mode-${mode}`}
-                        onClick={() => setPeriodeMode(mode)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${
-                          periodeMode === mode
-                            ? "bg-[#10a37f] text-white shadow-xs"
-                            : "text-slate-600 hover:text-[#10a37f]"
-                        }`}
-                      >
-                        {mode === "Bulanan" ? "Per Bulan" : mode}
-                      </button>
-                    ),
-                  )}
                 </div>
               </div>
 
@@ -1536,12 +1510,6 @@ export default function Dashboard() {
             >
               {activeTableHeading}
             </h2>
-            {isCompareMode && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10a37f]/10 text-[#10a37f] border border-[#10a37f]/25 text-xs font-extrabold">
-                <GitCompare size={13} />
-                {basePeriodLabel} vs {currPeriodLabel}
-              </span>
-            )}
           </div>
           <div
             role="tablist"
@@ -1960,7 +1928,7 @@ export default function Dashboard() {
               <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 text-[#10a37f] border border-[#10a37f]/20 text-[11px] font-extrabold">
                 <GitCompare size={12} />
                 <span>
-                  Komparasi: {basePeriodLabel} vs {currPeriodLabel}
+                  Perbandingan: {basePeriodLabel} vs {currPeriodLabel}
                 </span>
               </div>
             </div>
@@ -2136,7 +2104,7 @@ export default function Dashboard() {
                     !comparativeChartStats.hasBase &&
                     !comparativeChartStats.hasCurr
                   ) {
-                    return `Berdasarkan komparasi ${basePeriodLabel} dan ${currPeriodLabel} pada indikator "${indTitle}", saat ini belum terdapat catatan riwayat input audit pada kedua periode tersebut. Silakan lakukan pengisian pada Menu Input Data untuk melihat evaluasi selisih capaian secara otomatis.`;
+                    return `Berdasarkan perbandingan ${basePeriodLabel} dan ${currPeriodLabel} pada indikator "${indTitle}", saat ini belum terdapat catatan riwayat input audit pada kedua periode tersebut. Silakan lakukan pengisian pada Menu Input Data untuk melihat evaluasi selisih capaian secara otomatis.`;
                   }
                   const diff = comparativeChartStats.delta;
                   const arah =
@@ -2145,7 +2113,7 @@ export default function Dashboard() {
                       : diff < 0
                         ? `mengalami penurunan sebesar ${diff}%`
                         : `relatif stabil (selisih 0%)`;
-                  return `Berdasarkan evaluasi komparatif indikator "${indTitle}" di UOBK RSUD Al-Mulk Kota Sukabumi, rata-rata capaian pada ${basePeriodLabel} tercatat sebesar ${comparativeChartStats.baseAvg}%, sedangkan pada ${currPeriodLabel} tercatat sebesar ${comparativeChartStats.currAvg}% (${arah}) terhadap standar target ${formatTarget(selectedIndikatorProfile?.target, selectedIndikatorProfile?.measurement_unit, selectedIndikatorProfile?.reverse)}.`;
+                  return `Berdasarkan evaluasi perbandingan indikator "${indTitle}" di UOBK RSUD Al-Mulk Kota Sukabumi, rata-rata capaian pada ${basePeriodLabel} tercatat sebesar ${comparativeChartStats.baseAvg}%, sedangkan pada ${currPeriodLabel} tercatat sebesar ${comparativeChartStats.currAvg}% (${arah}) terhadap standar target ${formatTarget(selectedIndikatorProfile?.target, selectedIndikatorProfile?.measurement_unit, selectedIndikatorProfile?.reverse)}.`;
                 })()}
               </p>
             </div>
@@ -2288,7 +2256,7 @@ export default function Dashboard() {
               <>
                 <GitCompare size={13} />
                 <span>
-                  KOMPARASI PERIODE : {basePeriodLabel.toUpperCase()} VS{" "}
+                  PERBANDINGAN PERIODE : {basePeriodLabel.toUpperCase()} VS{" "}
                   {currPeriodLabel.toUpperCase()}
                 </span>
               </>
@@ -2752,7 +2720,7 @@ export default function Dashboard() {
                   ikpComparisonSummary.totalBase === 0 &&
                   ikpComparisonSummary.totalCurr === 0
                 ) {
-                  return `Berdasarkan komparasi laporan Insiden Keselamatan Pasien (IKP) antara ${basePeriodLabel} dan ${currPeriodLabel}, tercatat 0 laporan insiden (Laporan Nihil) pada kedua periode tersebut. Kondisi lingkungan pelayanan klinis di UOBK RSUD Al-Mulk Kota Sukabumi terpantau aman dan terkendali.`;
+                  return `Berdasarkan perbandingan laporan Insiden Keselamatan Pasien (IKP) antara ${basePeriodLabel} dan ${currPeriodLabel}, tercatat 0 laporan insiden (Laporan Nihil) pada kedua periode tersebut. Kondisi lingkungan pelayanan klinis di UOBK RSUD Al-Mulk Kota Sukabumi terpantau aman dan terkendali.`;
                 }
                 const diff = ikpComparisonSummary.totalDelta;
                 const diffText =
@@ -2761,7 +2729,7 @@ export default function Dashboard() {
                     : diff > 0
                       ? `mengalami kenaikan sebanyak +${diff} kasus`
                       : `tetap stabil dengan jumlah kasus yang sama`;
-                return `Berdasarkan evaluasi komparatif Insiden Keselamatan Pasien (IKP) antara ${basePeriodLabel} (${ikpComparisonSummary.totalBase} kasus) dan ${currPeriodLabel} (${ikpComparisonSummary.totalCurr} kasus), total insiden tercatat ${diffText}. Pemantauan pelaporan KPC, KNC, KTC, KTD, dan Sentinel terus dilakukan secara berkala untuk memperkuat budaya keselamatan pasien.`;
+                return `Berdasarkan evaluasi perbandingan Insiden Keselamatan Pasien (IKP) antara ${basePeriodLabel} (${ikpComparisonSummary.totalBase} kasus) dan ${currPeriodLabel} (${ikpComparisonSummary.totalCurr} kasus), total insiden tercatat ${diffText}. Pemantauan pelaporan KPC, KNC, KTC, KTD, dan Sentinel terus dilakukan secara berkala untuk memperkuat budaya keselamatan pasien.`;
               }
 
               if (totalIncidentCount === 0) {

@@ -5,14 +5,14 @@ import {
   buildOfficialReportModel,
 } from "../laporan/laporanAggregation";
 import { DEFAULT_RAWAT_INAP_STATS } from "../laporan/RiskRegisterDefaults";
-import { SEED_RAPAT_RECORDS, DEFAULT_DIREKTUR_NAME } from "./rapatUtils";
+import { SEED_RAPAT_RECORDS } from "./rapatUtils";
 import {
   buildRapatPresentationDeck,
   buildPptxFileName,
 } from "./rapatPresentationBuilder";
 import { generateRapatPptxBuffer } from "../../lib/rapatPptxGenerator";
 
-test("buildRapatPresentationDeck generates 10 period-synced slides from live hospital data", () => {
+test("buildRapatPresentationDeck generates 33+ official RSUD Al-Mulk slides synced from live hospital data", () => {
   const period = buildPeriodMeta({
     periode: "Triwulan",
     bulan: "0",
@@ -55,18 +55,25 @@ test("buildRapatPresentationDeck generates 10 period-synced slides from live hos
     rawatInapStats: DEFAULT_RAWAT_INAP_STATS,
     liveRiskRecords: [],
     surveiBudayaRows: [],
+    aiNarratives: {},
   });
 
   const deck = buildRapatPresentationDeck({
     reportModel,
     rapatRecord: SEED_RAPAT_RECORDS[1],
+    dataMutuList: sampleInputs as never[],
   });
 
-  assert.equal(deck.slides.length, 10);
+  assert.ok(deck.slides.length >= 34, `Expected >=34 slides, got ${deck.slides.length}`);
+  assert.equal(deck.slides[0].kind, "cover");
+  assert.equal(deck.slides[1].kind, "pejuang_mutu");
+  assert.equal(deck.slides[2].kind, "inm_overview");
+  assert.equal(deck.slides[3].kind, "inm_table_prev");
+  assert.equal(deck.slides[4].kind, "inm_table_curr");
+  assert.equal(deck.inmDetails.length, 13);
+  assert.equal(deck.impRsDetails.length, 9);
+  assert.equal(deck.slides[deck.slides.length - 1].kind, "closing");
   assert.equal(deck.meta.periodKey, "Triwulan_1_2026");
-  assert.equal(deck.meta.direkturNama, DEFAULT_DIREKTUR_NAME);
-  assert.equal(deck.inmPart1.length, 7);
-  assert.equal(deck.inmPart2.length, 6);
   assert.equal(deck.inmPart1[0].capaianText, "90%");
   assert.equal(deck.inmPart1[0].status, "Tercapai");
   assert.equal(deck.inmPart1[1].capaianText, "96%");
@@ -77,7 +84,7 @@ test("buildRapatPresentationDeck generates 10 period-synced slides from live hos
   );
 });
 
-test("generateRapatPptxBuffer creates a valid OpenXML PPTX archive", async () => {
+test("generateRapatPptxBuffer creates a valid OpenXML PPTX archive with official slides", async () => {
   const period = buildPeriodMeta({
     periode: "Semester",
     bulan: "0",
@@ -93,6 +100,7 @@ test("generateRapatPptxBuffer creates a valid OpenXML PPTX archive", async () =>
     rawatInapStats: DEFAULT_RAWAT_INAP_STATS,
     liveRiskRecords: [],
     surveiBudayaRows: [],
+    aiNarratives: {},
   });
 
   const deck = buildRapatPresentationDeck({
@@ -101,12 +109,12 @@ test("generateRapatPptxBuffer creates a valid OpenXML PPTX archive", async () =>
   });
 
   const buffer = await generateRapatPptxBuffer(deck);
-  assert.ok(buffer.length > 20000, "PPTX buffer should be > 20 KB");
+  assert.ok(buffer.length > 50000, "PPTX buffer should be > 50 KB");
   // OpenXML .pptx files are ZIP archives starting with PK\x03\x04
   assert.equal(buffer[0], 0x50);
   assert.equal(buffer[1], 0x4b);
   assert.equal(buffer[2], 0x03);
   assert.equal(buffer[3], 0x04);
   const contentStr = buffer.toString("latin1");
-  assert.ok(contentStr.includes("ppt/slides/slide10.xml"), "Should contain 10 slides");
+  assert.ok(contentStr.includes("ppt/slides/slide30.xml"), "Should contain official multi-slide deck");
 });
