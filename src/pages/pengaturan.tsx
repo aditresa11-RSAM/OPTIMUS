@@ -72,7 +72,10 @@ export default function Pengaturan() {
   };
 
   useEffect(() => {
-    fetchBackupStats();
+    const timer = window.setTimeout(() => {
+      void fetchBackupStats();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const handleSyncGdriveNow = async () => {
@@ -454,9 +457,11 @@ export default function Pengaturan() {
         <div className="relative lg:absolute lg:bottom-[1px] lg:right-5 xl:right-8 z-20 flex justify-center lg:justify-end mt-2 lg:mt-0 pointer-events-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/uploads/pengaturan_character_popout.png"
+            src="/uploads/pengaturan_character_popout.png?v=2"
             alt="Pengaturan Sistem 3D"
-            className="h-[145px] sm:h-[160px] lg:h-[174px] xl:h-[182px] w-auto object-contain object-bottom drop-shadow-[0_10px_20px_rgba(0,95,58,0.22)] transition-transform duration-500 group-hover:scale-[1.03] origin-bottom"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom origin-bottom select-none"
           />
         </div>
       </div>

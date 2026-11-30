@@ -19,11 +19,11 @@ import {
 } from "@/components/grafik/grafikHelpers";
 import {
   Activity,
-  Check,
   ClipboardCheck,
   Filter,
   Search,
 } from "lucide-react";
+import { CenteredSelectDropdown } from "@/components/grafik/CenteredSelectDropdown";
 import {
   Bar,
   CartesianGrid,
@@ -513,8 +513,10 @@ export default function Grafik() {
       </div>
 
       {/* Filter Parameter & Tipe Grafik */}
-      <div className="drop-shadow-card p-5 sm:p-6 space-y-5 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-full blur-3xl opacity-50 pointer-events-none" />
+      <div className="drop-shadow-card p-5 sm:p-6 space-y-5 relative z-30 overflow-visible">
+        <div className="absolute inset-0 overflow-hidden rounded-[inherit] pointer-events-none">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50 rounded-full blur-3xl opacity-50" />
+        </div>
         <div className="flex items-center justify-between flex-wrap gap-3 mb-2">
           <div className="flex items-center gap-2">
             <Filter className="text-emerald-600" size={16} />
@@ -553,111 +555,104 @@ export default function Grafik() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 relative z-10">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-              Kategori Mutu
-            </label>
-            <select
-              aria-label="Kategori Mutu"
-              value={categoryFilter}
-              onChange={(e) => handleSelectCategory(e.target.value)}
-              className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-bold text-gray-700 shadow-3xs cursor-pointer"
-            >
-              <option value="INM">INM</option>
-              <option value="IMP-RS">IMP-RS</option>
-              <option value="IMP-Unit">IMP-Unit</option>
-              <option value="SPM">SPM</option>
-              <option value="Semua">Semua Kategori</option>
-            </select>
-          </div>
+        <div
+          data-testid="grafik-filter-grid"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full relative z-20"
+        >
+          <CenteredSelectDropdown
+            label="Kategori Mutu"
+            ariaLabel="Kategori Mutu"
+            testId="filter-kategori-mutu"
+            value={categoryFilter}
+            onChange={handleSelectCategory}
+            options={[
+              { value: "INM", label: "INM" },
+              { value: "IMP-RS", label: "IMP-RS" },
+              { value: "IMP-Unit", label: "IMP-Unit" },
+              { value: "SPM", label: "SPM" },
+              { value: "Semua", label: "Semua Kategori" },
+            ]}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-              Tipe Periode
-            </label>
-            <select
-              aria-label="Tipe Periode"
-              value={periodeMode}
-              onChange={(e) => setPeriodeMode(e.target.value)}
-              className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-bold text-gray-700 shadow-3xs cursor-pointer"
-            >
-              <option value="Bulanan">Bulanan</option>
-              <option value="Triwulan">Triwulan</option>
-              <option value="Semester">Semester</option>
-              <option value="Tahunan">Tahunan</option>
-            </select>
-          </div>
+          <CenteredSelectDropdown
+            label="Tipe Periode"
+            ariaLabel="Tipe Periode"
+            testId="filter-tipe-periode"
+            value={periodeMode}
+            onChange={setPeriodeMode}
+            options={[
+              { value: "Bulanan", label: "Bulanan" },
+              { value: "Triwulan", label: "Triwulan" },
+              { value: "Semester", label: "Semester" },
+              { value: "Tahunan", label: "Tahunan" },
+            ]}
+          />
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-              Bulan / Termin
-            </label>
-            {periodeMode === "Bulanan" && (
-              <select
-                aria-label="Pilih Bulan"
-                value={selectedBulan}
-                onChange={(e) => setSelectedBulan(e.target.value)}
-                className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-gray-700 shadow-3xs cursor-pointer"
-              >
-                {INDONESIAN_MONTHS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            )}
-            {periodeMode === "Triwulan" && (
-              <select
-                aria-label="Pilih Triwulan"
-                value={selectedTriwulan}
-                onChange={(e) => setSelectedTriwulan(e.target.value)}
-                className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-gray-700 shadow-3xs cursor-pointer"
-              >
-                <option value="1">Triwulan I (Jan-Mar)</option>
-                <option value="2">Triwulan II (Apr-Jun)</option>
-                <option value="3">Triwulan III (Jul-Sep)</option>
-                <option value="4">Triwulan IV (Okt-Des)</option>
-              </select>
-            )}
-            {periodeMode === "Semester" && (
-              <select
-                aria-label="Pilih Semester"
-                value={selectedSemester}
-                onChange={(e) => setSelectedSemester(e.target.value)}
-                className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500/20 text-xs font-bold text-gray-700 shadow-3xs cursor-pointer"
-              >
-                <option value="1">Semester I (Jan-Jun)</option>
-                <option value="2">Semester II (Jul-Des)</option>
-              </select>
-            )}
-            {periodeMode === "Tahunan" && (
-              <select
-                disabled
-                className="px-3 py-2.5 bg-gray-100 border border-gray-200 rounded-xl opacity-60 text-xs font-bold text-gray-400"
-              >
-                <option>Sepanjang Tahun (Jan-Des)</option>
-              </select>
-            )}
-          </div>
+          {periodeMode === "Bulanan" && (
+            <CenteredSelectDropdown
+              label="Bulan / Termin"
+              ariaLabel="Pilih Bulan"
+              testId="filter-bulan-termin"
+              value={selectedBulan}
+              onChange={setSelectedBulan}
+              options={INDONESIAN_MONTHS.map((m) => ({
+                value: m,
+                label: m,
+              }))}
+            />
+          )}
+          {periodeMode === "Triwulan" && (
+            <CenteredSelectDropdown
+              label="Bulan / Termin"
+              ariaLabel="Pilih Triwulan"
+              testId="filter-bulan-termin"
+              value={selectedTriwulan}
+              onChange={setSelectedTriwulan}
+              options={[
+                { value: "1", label: "Triwulan I (Jan-Mar)" },
+                { value: "2", label: "Triwulan II (Apr-Jun)" },
+                { value: "3", label: "Triwulan III (Jul-Sep)" },
+                { value: "4", label: "Triwulan IV (Okt-Des)" },
+              ]}
+            />
+          )}
+          {periodeMode === "Semester" && (
+            <CenteredSelectDropdown
+              label="Bulan / Termin"
+              ariaLabel="Pilih Semester"
+              testId="filter-bulan-termin"
+              value={selectedSemester}
+              onChange={setSelectedSemester}
+              options={[
+                { value: "1", label: "Semester I (Jan-Jun)" },
+                { value: "2", label: "Semester II (Jul-Des)" },
+              ]}
+            />
+          )}
+          {periodeMode === "Tahunan" && (
+            <CenteredSelectDropdown
+              label="Bulan / Termin"
+              ariaLabel="Pilih Termin Tahunan"
+              testId="filter-bulan-termin"
+              value="Tahunan"
+              disabled
+              options={[
+                { value: "Tahunan", label: "Sepanjang Tahun (Jan-Des)" },
+              ]}
+            />
+          )}
 
-          <div className="flex flex-col gap-1.5 lg:col-span-2">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-              Tahun
-            </label>
-            <select
-              aria-label="Pilih Tahun"
-              value={selectedTahun}
-              onChange={(e) => setSelectedTahun(e.target.value)}
-              className="px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs font-bold text-gray-700 shadow-3xs cursor-pointer w-full"
-            >
-              {availableYears.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CenteredSelectDropdown
+            label="Tahun"
+            ariaLabel="Pilih Tahun"
+            testId="filter-tahun"
+            value={selectedTahun}
+            onChange={setSelectedTahun}
+            options={availableYears.map((y) => ({
+              value: y,
+              label: y,
+            }))}
+          />
         </div>
       </div>
 
@@ -862,10 +857,6 @@ export default function Grafik() {
           <h2 className="text-lg md:text-xl font-black text-slate-800 tracking-tight">
             Grafik Tren, Analisa, Rekomendasi, RTL &amp; PDSA — {tableHeading}
           </h2>
-          <p className="text-xs font-medium text-slate-500 mt-0.5">
-            Menampilkan {visibleChartCards.length} dari {filteredChartCards.length}{" "}
-            grafik indikator kategori {categoryFilter} untuk {periodMeta.longPeriodName}.
-          </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -1163,9 +1154,9 @@ export default function Grafik() {
                   <span className="w-2 h-2 rounded-full bg-blue-500" />
                   Analisa Capaian
                 </h4>
-                <div className="text-sm text-slate-700 leading-relaxed font-medium whitespace-pre-wrap text-justify break-words">
+                <p className="text-sm text-slate-700 leading-[1.8] font-medium whitespace-pre-wrap text-justify indent-8 break-words">
                   {d.analisa}
-                </div>
+                </p>
               </div>
 
               {/* 2. REKOMENDASI */}
@@ -1174,18 +1165,18 @@ export default function Grafik() {
                   <span className="w-2 h-2 rounded-full bg-emerald-500" />
                   Rekomendasi
                 </h4>
-                <ul className="space-y-3">
+                <ol className="space-y-3">
                   {d.rekomendasiList.map((rec, i) => (
                     <li key={i} className="flex items-start gap-3">
-                      <div className="bg-emerald-100 text-emerald-600 rounded-full p-0.5 mt-0.5 shrink-0">
-                        <Check size={14} strokeWidth={3} />
-                      </div>
-                      <span className="text-sm font-semibold text-slate-700 leading-relaxed break-words">
+                      <span className="text-sm font-extrabold text-emerald-700 w-5 shrink-0 tabular-nums leading-[1.75]">
+                        {i + 1}.
+                      </span>
+                      <span className="text-sm font-medium text-slate-700 leading-[1.75] text-justify break-words">
                         {rec}
                       </span>
                     </li>
                   ))}
-                </ul>
+                </ol>
               </div>
 
               {/* 3. RENCANA TINDAK LANJUT (RTL) */}
@@ -1220,16 +1211,16 @@ export default function Grafik() {
                             rIdx % 2 === 0 ? "bg-white" : "bg-slate-50/50"
                           }
                         >
-                          <td className="border border-slate-200 py-2.5 px-3 text-center font-bold text-slate-500">
-                            {rIdx + 1}
+                          <td className="border border-slate-200 py-3 px-3 text-center align-top font-bold text-slate-600 tabular-nums">
+                            {rIdx + 1}.
                           </td>
-                          <td className="border border-slate-200 py-2.5 px-3 font-semibold text-slate-700">
+                          <td className="border border-slate-200 py-3 px-3 align-top font-medium text-slate-700 leading-relaxed text-justify">
                             {rtl.kegiatan}
                           </td>
-                          <td className="border border-slate-200 py-2.5 px-3 font-bold text-emerald-800">
+                          <td className="border border-slate-200 py-3 px-3 align-top font-bold text-emerald-800 leading-relaxed">
                             {rtl.pic}
                           </td>
-                          <td className="border border-slate-200 py-2.5 px-3 text-center font-semibold text-slate-600">
+                          <td className="border border-slate-200 py-3 px-3 text-center align-top font-semibold text-slate-600 leading-relaxed">
                             {rtl.targetWaktu}
                           </td>
                         </tr>
@@ -1246,38 +1237,86 @@ export default function Grafik() {
                   PDSA (Plan – Do – Study – Action)
                 </h4>
                 <div className="grid grid-cols-1 gap-3.5 w-full">
-                  <div className="flex flex-col sm:flex-row bg-slate-50 rounded-xl overflow-hidden border border-slate-100">
-                    <div className="bg-indigo-600 text-white sm:w-24 w-full py-2 sm:py-0 flex items-center justify-center font-black text-xs tracking-widest shrink-0">
-                      PLAN
+                  {[
+                    {
+                      code: "PLAN",
+                      sub: "Perencanaan",
+                      bg: "bg-indigo-600",
+                      subColor: "text-indigo-100",
+                      numColor: "text-indigo-700",
+                      points: d.pdsa.planPoints,
+                    },
+                    {
+                      code: "DO",
+                      sub: "Pelaksanaan",
+                      bg: "bg-blue-600",
+                      subColor: "text-blue-100",
+                      numColor: "text-blue-700",
+                      points: d.pdsa.doPoints,
+                    },
+                    {
+                      code: "STUDY",
+                      sub: "Evaluasi",
+                      bg: "bg-amber-500",
+                      subColor: "text-amber-50",
+                      numColor: "text-amber-700",
+                      points: d.pdsa.studyPoints,
+                    },
+                    {
+                      code: "ACTION",
+                      sub: "Tindak Lanjut",
+                      bg: "bg-emerald-600",
+                      subColor: "text-emerald-100",
+                      numColor: "text-emerald-700",
+                      points: d.pdsa.actionPoints,
+                    },
+                  ].map((phase) => (
+                    <div
+                      key={phase.code}
+                      className="flex flex-col sm:flex-row bg-slate-50/90 rounded-xl overflow-hidden border border-slate-200/70"
+                    >
+                      <div
+                        className={`${phase.bg} text-white sm:w-32 w-full py-2.5 sm:py-4 px-3 flex flex-col items-center justify-center shrink-0 text-center`}
+                      >
+                        <span className="font-black text-xs tracking-widest">
+                          {phase.code}
+                        </span>
+                        <span
+                          className={`text-[10px] font-semibold ${phase.subColor} mt-0.5 tracking-wide`}
+                        >
+                          {phase.sub}
+                        </span>
+                      </div>
+                      <ol className="p-4 sm:p-5 space-y-2 w-full">
+                        {phase.points.map((pt, idx) => {
+                          const colonIdx = pt.indexOf(":");
+                          const hasLabel = colonIdx > 0 && colonIdx <= 42;
+                          const label = hasLabel ? pt.slice(0, colonIdx + 1) : "";
+                          const body = hasLabel ? pt.slice(colonIdx + 1).trim() : pt;
+                          return (
+                            <li
+                              key={idx}
+                              className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700"
+                            >
+                              <span
+                                className={`font-extrabold ${phase.numColor} w-4 shrink-0 tabular-nums`}
+                              >
+                                {idx + 1}.
+                              </span>
+                              <span className="font-medium break-words">
+                                {hasLabel && (
+                                  <strong className="font-bold text-slate-900 mr-1">
+                                    {label}
+                                  </strong>
+                                )}
+                                {body}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ol>
                     </div>
-                    <div className="p-4 text-sm font-semibold text-slate-700 w-full break-words">
-                      {d.pdsa.plan}
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row bg-slate-50 rounded-xl overflow-hidden border border-slate-100">
-                    <div className="bg-blue-600 text-white sm:w-24 w-full py-2 sm:py-0 flex items-center justify-center font-black text-xs tracking-widest shrink-0">
-                      DO
-                    </div>
-                    <div className="p-4 text-sm font-semibold text-slate-700 w-full break-words">
-                      {d.pdsa.do}
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row bg-slate-50 rounded-xl overflow-hidden border border-slate-100">
-                    <div className="bg-amber-500 text-white sm:w-24 w-full py-2 sm:py-0 flex items-center justify-center font-black text-xs tracking-widest shrink-0">
-                      STUDY
-                    </div>
-                    <div className="p-4 text-sm font-semibold text-slate-700 w-full break-words">
-                      {d.pdsa.study}
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row bg-slate-50 rounded-xl overflow-hidden border border-slate-100">
-                    <div className="bg-emerald-600 text-white sm:w-24 w-full py-2 sm:py-0 flex items-center justify-center font-black text-xs tracking-widest shrink-0">
-                      ACTION
-                    </div>
-                    <div className="p-4 text-sm font-semibold text-slate-700 w-full break-words">
-                      {d.pdsa.action}
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>

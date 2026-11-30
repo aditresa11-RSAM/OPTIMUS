@@ -532,13 +532,14 @@ export default function RapatKoordinasiPage() {
           <div className="hidden lg:block w-[320px] xl:w-[370px] shrink-0" />
         </div>
 
-        <div className="relative lg:absolute lg:bottom-[1px] lg:right-4 xl:right-6 z-20 flex justify-center lg:justify-end mt-2 lg:mt-0 pointer-events-none">
+        <div className="relative lg:absolute lg:bottom-[1px] lg:right-5 xl:right-8 z-20 flex justify-center lg:justify-end mt-2 lg:mt-0 pointer-events-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/uploads/rapat_character_popout.png?v=2"
+            src="/uploads/rapat_character_popout.png?v=4"
             alt="Tim Rapat & Koordinasi Komite Mutu RSUD Al-Mulk"
             decoding="async"
-            className="h-[146px] sm:h-[158px] lg:h-[168px] xl:h-[172px] w-auto object-contain object-bottom drop-shadow-[0_10px_20px_rgba(0,95,58,0.22)]"
+            referrerPolicy="no-referrer"
+            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom origin-bottom select-none"
           />
         </div>
       </div>
@@ -657,9 +658,8 @@ export default function RapatKoordinasiPage() {
                 type="button"
                 data-testid="add-new-rapat-btn"
                 onClick={handleOpenNewForm}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#10a37f] hover:bg-[#0e8f6e] text-white text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#10a37f] hover:bg-[#0e8f6e] text-white text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
               >
-                <Plus size={16} />
                 Buat Berkas Rapat Baru
               </button>
             </div>
@@ -673,7 +673,7 @@ export default function RapatKoordinasiPage() {
                   <th className="border border-slate-300 py-3 px-3 text-center w-36">
                     Kategori
                   </th>
-                  <th className="border border-slate-300 py-3 px-3 text-left">
+                  <th className="border border-slate-300 py-3 px-3 text-center">
                     Agenda / Judul Rapat
                   </th>
                   <th className="border border-slate-300 py-3 px-3 text-center w-44">
@@ -818,18 +818,9 @@ export default function RapatKoordinasiPage() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => handleOpenEditForm(activeRecord)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold transition-colors cursor-pointer"
-              >
-                <Edit3 size={14} />
-                Sesuaikan Isi UMAN &amp; Notulen
-              </button>
-              <button
-                type="button"
                 onClick={handleOpenNewForm}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition-colors cursor-pointer"
               >
-                <Plus size={14} />
                 Buat Berkas Baru
               </button>
               <button

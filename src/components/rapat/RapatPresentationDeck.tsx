@@ -80,7 +80,11 @@ function OfficialSlideTemplate({
   children: React.ReactNode;
 }) {
   return (
-    <div className="w-full h-full bg-white relative overflow-hidden select-none flex flex-col justify-between font-sans text-slate-900">
+    <div
+      data-slide-index={slideIdx + 1}
+      data-total-slides={totalSlides}
+      className="w-full h-full bg-white relative overflow-hidden select-none flex flex-col justify-between font-sans text-slate-900"
+    >
       {/* Official RSUD Al-Mulk Bottom Waves Background Template */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -112,11 +116,6 @@ function OfficialSlideTemplate({
 
       {/* Slide Foreground Content */}
       <div className="relative z-10 flex-1 flex flex-col min-h-0">{children}</div>
-
-      {/* Subtle Slide Counter Badge bottom-right inside wave */}
-      <span className="relative z-10 self-end px-3 pb-1 text-[9px] font-bold text-white/95 drop-shadow-xs tabular-nums">
-        {slideIdx + 1} / {totalSlides}
-      </span>
     </div>
   );
 }
@@ -1034,9 +1033,9 @@ export default function RapatPresentationDeck({
         </div>
       </div>
 
-      {/* Navigation & Speaker Notes Bar */}
+      {/* Navigation Bar */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 ${
+        className={`flex flex-wrap items-center justify-center gap-3 ${
           isFullscreen
             ? "text-white pt-1"
             : "max-w-[1060px] mx-auto bg-white border border-slate-200/80 rounded-2xl px-4 py-3"
@@ -1078,50 +1077,7 @@ export default function RapatPresentationDeck({
             Berikutnya <ChevronRight size={15} />
           </button>
         </div>
-
-        <p
-          className={`text-xs flex-1 min-w-[240px] leading-snug ${
-            isFullscreen ? "text-slate-300" : "text-slate-600"
-          }`}
-        >
-          <span className="font-bold">Catatan Pembicara:</span> {currentSlideMeta.speakerNotes}
-        </p>
       </div>
-
-      {/* Horizontal Scrollable Slide Navigator Strip for 38+ Slides */}
-      {!isFullscreen && (
-        <div className="max-w-[1060px] mx-auto bg-white/80 border border-slate-200/80 rounded-2xl p-2.5">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {deck.slides.map((s, idx) => {
-              const isActive = idx === safeSlideIdx;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  data-testid={`pptx-thumb-${s.index}`}
-                  onClick={() => setActiveSlideIdx(idx)}
-                  className={`shrink-0 w-[108px] text-left px-2.5 py-2 rounded-xl border transition-all cursor-pointer overflow-hidden ${
-                    isActive
-                      ? "bg-[#064E3B] text-white border-[#064E3B] shadow-xs"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40"
-                  }`}
-                >
-                  <span
-                    className={`block text-[10px] font-extrabold tabular-nums ${
-                      isActive ? "text-emerald-300" : "text-slate-400"
-                    }`}
-                  >
-                    Slide {s.index}
-                  </span>
-                  <span className="block text-[10.5px] font-bold mt-0.5 leading-tight truncate">
-                    {s.navTitle}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </div>
   );
 

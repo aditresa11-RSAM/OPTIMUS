@@ -15,71 +15,17 @@ interface OfficialRapatDocumentProps {
 }
 
 /**
- * Vector emblem of Pemerintah Kota Sukabumi (Shield with Kujang, Star, Paddy-Cotton, and Ribbon)
+ * Official emblem of Pemerintah Kota Sukabumi
  */
 const PemkotSukabumiLogo: React.FC<{ className?: string }> = ({
-  className = "w-[60px] h-[66px]",
+  className = "w-[68px] h-[64px]",
 }) => (
-  <svg
-    viewBox="0 0 120 132"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-label="Lambang Pemerintah Kota Sukabumi"
-  >
-    <path
-      d="M18 14H102V64C102 92 60 112 60 112C60 112 18 92 18 64V14Z"
-      fill="#14532d"
-      stroke="#111827"
-      strokeWidth="3.5"
-    />
-    <path
-      d="M60 14H102V64C102 92 60 112 60 112V14Z"
-      fill="#111827"
-    />
-    <polygon
-      points="60,20 63.2,27.5 71.2,28.2 65,33.4 67,41.2 60,37 53,41.2 55,33.4 48.8,28.2 56.8,27.5"
-      fill="#facc15"
-    />
-    <path
-      d="M34 38C27 56 35 78 54 92"
-      stroke="#facc15"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-      strokeDasharray="3 4"
-    />
-    <path
-      d="M86 38C93 56 85 78 66 92"
-      stroke="#22c55e"
-      strokeWidth="3.2"
-      strokeLinecap="round"
-      strokeDasharray="3 4"
-    />
-    <path
-      d="M58 42C63 45 67 53 65 64C64 70 61 74 61 79H55C55 72 52 67 53 58C54 50 56 45 58 42Z"
-      fill="#ffffff"
-      stroke="#111827"
-      strokeWidth="1.2"
-    />
-    <rect x="55" y="79" width="7" height="9" rx="1.5" fill="#d97706" />
-    <path
-      d="M12 106C28 119 92 119 108 106L113 116C94 129 26 129 7 116L12 106Z"
-      fill="#facc15"
-      stroke="#111827"
-      strokeWidth="2.5"
-    />
-    <text
-      x="60"
-      y="119"
-      textAnchor="middle"
-      fill="#111827"
-      fontSize="6.2"
-      fontWeight="bold"
-      fontFamily="Arial, sans-serif"
-    >
-      REUGREUG PAGEUH REPEH RAPIH
-    </text>
-  </svg>
+  // eslint-disable-next-line @next/next/no-img-element
+  <img
+    src="/assets/aistudio/Lambang_Kota_Sukabumi_4ed9a967.png"
+    alt="Lambang Pemerintah Kota Sukabumi"
+    className={`${className} object-contain`}
+  />
 );
 
 /**
@@ -93,8 +39,8 @@ const KopSuratResmi: React.FC<{ variant?: "undangan" | "standard" }> = ({
   <header className="w-full pb-2 mb-4 border-b-[2.5px] border-black select-none">
     <div className="flex items-center justify-between gap-2">
       {/* Left Logo: Pemkot Sukabumi */}
-      <div className="w-[74px] flex items-center justify-start shrink-0">
-        <PemkotSukabumiLogo className="w-[58px] h-[64px]" />
+      <div className="w-[74px] flex items-center justify-center shrink-0">
+        <PemkotSukabumiLogo className="w-[68px] h-[64px]" />
       </div>
 
       {/* Center Official Typography */}
