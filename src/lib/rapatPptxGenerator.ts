@@ -132,14 +132,131 @@ function addSummaryTableToSlide(
     ];
   });
 
+  const rowHeight = rows.length <= 7 ? 0.56 : 0.39;
+
   slide.addTable([header, ...body], {
     x: 0.6,
     y,
     w: 12.13,
     colW: [0.65, 5.75, 1.45, 2.35, 1.93],
+    rowH: [0.46, ...rows.map(() => rowHeight)],
     border: { type: "solid", color: COLORS.white, pt: 1 },
     valign: "middle",
-    margin: 0.04,
+    margin: 0.06,
+  });
+}
+
+function addInmComparisonTableToSlide(
+  slide: PptxGenJS.Slide,
+  deck: PresentationDeckPayload,
+  y: number,
+  fontSize = 10.5,
+) {
+  const { inmComparisonTable: rows, inmComparisonSummary: summary } = deck;
+
+  const header: PptxGenJS.TableRow = [
+    {
+      text: "No",
+      options: { bold: true, fill: { color: COLORS.blueHeader }, color: COLORS.white, align: "center", fontSize },
+    },
+    {
+      text: "Indikator",
+      options: { bold: true, fill: { color: COLORS.blueHeader }, color: COLORS.white, align: "left", fontSize },
+    },
+    {
+      text: "Standar",
+      options: { bold: true, fill: { color: COLORS.blueHeader }, color: COLORS.white, align: "center", fontSize },
+    },
+    {
+      text: `Capaian ${summary.baseShortTag}`,
+      options: { bold: true, fill: { color: "365DA6" }, color: COLORS.white, align: "center", fontSize },
+    },
+    {
+      text: `Capaian ${summary.currShortTag}`,
+      options: { bold: true, fill: { color: COLORS.blueHeader }, color: COLORS.white, align: "center", fontSize },
+    },
+    {
+      text: "GAP",
+      options: { bold: true, fill: { color: COLORS.blueHeader }, color: COLORS.white, align: "center", fontSize },
+    },
+    {
+      text: "Keterangan",
+      options: { bold: true, fill: { color: COLORS.blueHeader }, color: COLORS.white, align: "center", fontSize },
+    },
+  ];
+
+  const body: PptxGenJS.TableRow[] = rows.map((r, idx) => {
+    const fill = idx % 2 === 0 ? COLORS.blueRowA : COLORS.blueRowB;
+    const isUnmet = r.currStatus === "Belum Tercapai";
+    const ket =
+      r.currStatus === "Tercapai"
+        ? "Tercapai"
+        : r.currStatus === "Belum Tercapai"
+          ? "Belum tercapai"
+          : "Belum Input";
+    const gapColor =
+      r.trendStatus === "improved"
+        ? COLORS.emerald
+        : r.trendStatus === "declined"
+          ? COLORS.red
+          : COLORS.muted;
+    const gapPrefix =
+      r.trendStatus === "improved"
+        ? "▲ "
+        : r.trendStatus === "declined"
+          ? "▼ "
+          : "";
+
+    return [
+      { text: String(idx + 1), options: { bold: true, fill: { color: fill }, color: COLORS.ink, align: "center", fontSize } },
+      { text: r.title, options: { fill: { color: fill }, color: COLORS.ink, align: "left", fontSize } },
+      { text: r.target, options: { fill: { color: fill }, color: COLORS.ink, align: "center", fontSize } },
+      {
+        text: r.baseCapaianText,
+        options: {
+          bold: r.baseHasData,
+          fill: { color: fill },
+          color: !r.baseHasData ? COLORS.muted : r.baseStatus === "Belum Tercapai" ? COLORS.red : COLORS.ink,
+          align: "center",
+          fontSize,
+        },
+      },
+      {
+        text: r.currCapaianText,
+        options: {
+          bold: r.currHasData,
+          fill: { color: fill },
+          color: !r.currHasData ? COLORS.muted : isUnmet ? COLORS.red : COLORS.ink,
+          align: "center",
+          fontSize,
+        },
+      },
+      {
+        text: r.trendStatus === "no_data" ? "-" : `${gapPrefix}${r.deltaFormatted}`,
+        options: { bold: r.trendStatus !== "no_data", fill: { color: fill }, color: gapColor, align: "center", fontSize },
+      },
+      {
+        text: ket,
+        options: {
+          bold: true,
+          fill: { color: fill },
+          color: isUnmet ? COLORS.red : r.currStatus === "Tercapai" ? COLORS.forest : COLORS.muted,
+          align: "center",
+          fontSize,
+        },
+      },
+    ];
+  });
+
+  slide.addTable([header, ...body], {
+    x: 0.45,
+    y,
+    w: 12.43,
+    colW: [0.55, 4.48, 1.15, 1.65, 1.65, 1.3, 1.65],
+    rowH: [0.46, ...rows.map(() => 0.385)],
+    border: { type: "solid", color: COLORS.white, pt: 1 },
+    valign: "middle",
+    margin: 0.05,
   });
 }
 
@@ -159,10 +276,10 @@ function addImpUnitTableToSlide(
     const fill = idx % 2 === 0 ? COLORS.crimsonRowA : COLORS.crimsonRowB;
     const isUnmet = r.isMet === false;
     return [
-      { text: String(r.no), options: { bold: true, fill: { color: fill }, color: COLORS.ink, align: "center", fontSize: 10 } },
-      { text: r.title, options: { fill: { color: fill }, color: COLORS.ink, align: "left", fontSize: 10 } },
-      { text: r.standar, options: { fill: { color: fill }, color: COLORS.ink, align: "center", fontSize: 10 } },
-      { text: r.capaianText, options: { bold: true, fill: { color: fill }, color: COLORS.ink, align: "center", fontSize: 10 } },
+      { text: String(r.no), options: { bold: true, fill: { color: fill }, color: COLORS.ink, align: "center", fontSize: 10.5 } },
+      { text: r.title, options: { fill: { color: fill }, color: COLORS.ink, align: "left", fontSize: 10.5 } },
+      { text: r.standar, options: { fill: { color: fill }, color: COLORS.ink, align: "center", fontSize: 10.5 } },
+      { text: r.capaianText, options: { bold: true, fill: { color: fill }, color: COLORS.ink, align: "center", fontSize: 10.5 } },
       {
         text: r.keterangan,
         options: {
@@ -170,7 +287,7 @@ function addImpUnitTableToSlide(
           fill: { color: fill },
           color: isUnmet ? COLORS.red : r.isMet ? COLORS.forest : COLORS.muted,
           align: "center",
-          fontSize: 10,
+          fontSize: 10.5,
         },
       },
     ];
@@ -178,12 +295,13 @@ function addImpUnitTableToSlide(
 
   slide.addTable([header, ...body], {
     x: 0.46,
-    y: 1.65,
+    y: 1.55,
     w: 12.4,
     colW: [0.7, 6.2, 1.5, 2.0, 2.0],
+    rowH: [0.46, ...rows.map(() => 0.46)],
     border: { type: "solid", color: COLORS.white, pt: 1 },
     valign: "middle",
-    margin: 0.04,
+    margin: 0.06,
   });
 }
 
@@ -331,49 +449,35 @@ export async function generateRapatPptxBuffer(
         break;
       }
 
-      case "inm_table_prev": {
+      case "inm_table_comparison": {
         applyWaveBackground(s, bgWaves, logoRs, false);
         s.addText(slideMeta.title, {
-          x: 0.6,
-          y: 0.12,
-          w: 12.13,
-          h: 0.6,
+          x: 0.45,
+          y: 0.14,
+          w: 12.43,
+          h: 0.48,
           fontFace: "Arial",
-          fontSize: 22,
+          fontSize: 19,
           bold: true,
           color: COLORS.ink,
           align: "center",
         });
-        addSummaryTableToSlide(
-          s,
-          deck.inmPrevTable,
-          `Rata-rata Capaian ${deck.meta.prevPeriodTitle}`,
-          0.78,
-          10,
+        const sum = deck.inmComparisonSummary;
+        s.addText(
+          `Tercapai ${sum.baseShortTag}: ${sum.baseTercapai}/13   |   Tercapai ${sum.currShortTag}: ${sum.currTercapai}/13   |   Membaik: ${sum.improved}   |   Turun: ${sum.declined}   |   Stabil: ${sum.unchanged}`,
+          {
+            x: 0.45,
+            y: 0.62,
+            w: 12.43,
+            h: 0.28,
+            fontFace: "Arial",
+            fontSize: 10,
+            bold: true,
+            color: COLORS.emerald,
+            align: "center",
+          },
         );
-        break;
-      }
-
-      case "inm_table_curr": {
-        applyWaveBackground(s, bgWaves, logoRs, false);
-        s.addText(slideMeta.title, {
-          x: 0.6,
-          y: 0.12,
-          w: 12.13,
-          h: 0.6,
-          fontFace: "Arial",
-          fontSize: 22,
-          bold: true,
-          color: COLORS.ink,
-          align: "center",
-        });
-        addSummaryTableToSlide(
-          s,
-          deck.inmCurrTable,
-          `Rata-rata Capaian ${deck.meta.periodTitle}`,
-          0.78,
-          10,
-        );
+        addInmComparisonTableToSlide(s, deck, 0.96, 10.5);
         break;
       }
 

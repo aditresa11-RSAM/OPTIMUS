@@ -10,6 +10,10 @@ import {
   Presentation,
   AlertCircle,
   CheckCircle2,
+  GitCompareArrows,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -28,6 +32,8 @@ import {
 import {
   PresentationDeckPayload,
   PresentationIndicatorRow,
+  PresentationInmComparisonRow,
+  PresentationInmComparisonSummary,
   PresentationInmDetailSlideData,
   PresentationImpRsDetailSlideData,
   PresentationImpUnitRow,
@@ -55,6 +61,10 @@ export interface RapatPresentationPeriodFilter {
   triwulan: string;
   semester: string;
   tahun: string;
+  compareTahun: string;
+  compareBulan: string;
+  compareTriwulan: string;
+  compareSemester: string;
 }
 
 interface RapatPresentationDeckProps {
@@ -131,19 +141,28 @@ function OfficeSummaryTable({
   avgHeaderLabel: string;
   compact?: boolean;
 }) {
+  const isSpacious = rows.length <= 7;
+  const rowPadClass = isSpacious
+    ? "py-2.5 sm:py-3 px-2.5"
+    : compact
+      ? "py-1.5 sm:py-2 px-2"
+      : "py-1.5 sm:py-2 px-2.5";
+
   return (
     <table
       className={`w-full border-collapse border border-white/80 ${
-        compact ? "text-[9.5px] sm:text-[10.5px]" : "text-[9px] sm:text-[10px]"
+        isSpacious
+          ? "text-[10.5px] sm:text-[12px]"
+          : "text-[10px] sm:text-[11px]"
       }`}
     >
       <thead>
         <tr style={{ backgroundColor: headerColor }} className="text-white font-bold">
-          <th className="py-1 px-1.5 text-center border border-white/70 w-8">No</th>
-          <th className="py-1 px-2 text-left border border-white/70">Indikator</th>
-          <th className="py-1 px-2 text-center border border-white/70 w-20">Standar</th>
-          <th className="py-1 px-2 text-center border border-white/70 w-36">{avgHeaderLabel}</th>
-          <th className="py-1 px-2 text-center border border-white/70 w-28">Keterangan</th>
+          <th className="py-2 sm:py-2.5 px-2 text-center border border-white/70 w-9">No</th>
+          <th className="py-2 sm:py-2.5 px-2.5 text-left border border-white/70">Indikator</th>
+          <th className="py-2 sm:py-2.5 px-2 text-center border border-white/70 w-24">Standar</th>
+          <th className="py-2 sm:py-2.5 px-2 text-center border border-white/70 w-40">{avgHeaderLabel}</th>
+          <th className="py-2 sm:py-2.5 px-2 text-center border border-white/70 w-32">Keterangan</th>
         </tr>
       </thead>
       <tbody>
@@ -158,24 +177,32 @@ function OfficeSummaryTable({
           const isUnmet = r.status === "Belum Tercapai";
           return (
             <tr key={`${r.code}-${idx}`} style={{ backgroundColor: zebra }}>
-              <td className="py-0.5 px-1.5 text-center border border-white/90 font-semibold text-slate-900 tabular-nums">
+              <td
+                className={`${rowPadClass} text-center border border-white/90 font-semibold text-slate-900 tabular-nums`}
+              >
                 {idx + 1}
               </td>
-              <td className="py-0.5 px-2 text-left border border-white/90 text-slate-900 leading-tight">
+              <td
+                className={`${rowPadClass} text-left border border-white/90 text-slate-900 leading-relaxed`}
+              >
                 {r.title}
               </td>
-              <td className="py-0.5 px-2 text-center border border-white/90 text-slate-900 font-medium tabular-nums">
+              <td
+                className={`${rowPadClass} text-center border border-white/90 text-slate-900 font-medium tabular-nums`}
+              >
                 {r.target}
               </td>
-              <td className="py-0.5 px-2 text-center border border-white/90 font-bold text-slate-900 tabular-nums">
+              <td
+                className={`${rowPadClass} text-center border border-white/90 font-bold text-slate-900 tabular-nums`}
+              >
                 {r.capaianText}
               </td>
               <td
-                className={`py-0.5 px-2 text-center border border-white/90 font-bold ${
+                className={`${rowPadClass} text-center border border-white/90 font-bold ${
                   isUnmet
                     ? "text-red-600"
                     : r.status === "Tercapai"
-                      ? "text-slate-900"
+                      ? "text-emerald-800"
                       : "text-slate-400 font-medium"
                 }`}
               >
@@ -186,6 +213,142 @@ function OfficeSummaryTable({
         })}
       </tbody>
     </table>
+  );
+}
+
+function InmComparisonSlideTable({
+  rows,
+  summary,
+}: {
+  rows: PresentationInmComparisonRow[];
+  summary: PresentationInmComparisonSummary;
+}) {
+  return (
+    <div className="flex flex-col flex-1 min-h-0 gap-2">
+      {/* Compact Dashboard-synced comparison summary strip */}
+      <div
+        data-testid="pptx-inm-comparison-summary"
+        className="flex flex-wrap items-center justify-center gap-2 text-[10px] sm:text-[11px] font-bold"
+      >
+        <span className="px-2.5 py-0.5 rounded-md bg-[#EBF2FB] border border-[#4472C4]/30 text-[#1e3a8a] tabular-nums">
+          Tercapai {summary.baseShortTag}: {summary.baseTercapai}/13
+        </span>
+        <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 tabular-nums">
+          Tercapai {summary.currShortTag}: {summary.currTercapai}/13
+        </span>
+        <span className="px-2.5 py-0.5 rounded-md bg-white/90 border border-slate-200 text-emerald-700 tabular-nums">
+          Membaik: {summary.improved}
+        </span>
+        <span className="px-2.5 py-0.5 rounded-md bg-white/90 border border-slate-200 text-slate-600 tabular-nums">
+          Turun: {summary.declined} · Stabil: {summary.unchanged}
+        </span>
+      </div>
+
+      {/* Spacious 13-row comparison table filling vertical canvas above bottom wave */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        <table
+          data-testid="pptx-inm-comparison-table"
+          className="w-full border-collapse border border-white/85 text-[10px] sm:text-[11px]"
+        >
+          <thead>
+            <tr style={{ backgroundColor: "#4472C4" }} className="text-white font-bold">
+              <th className="py-2 px-1.5 text-center border border-white/75 w-8">No</th>
+              <th className="py-2 px-2.5 text-left border border-white/75">Indikator</th>
+              <th className="py-2 px-2 text-center border border-white/75 w-20">Standar</th>
+              <th
+                style={{ backgroundColor: "#365DA6" }}
+                className="py-2 px-2 text-center border border-white/75 w-28"
+              >
+                Capaian {summary.baseShortTag}
+              </th>
+              <th className="py-2 px-2 text-center border border-white/75 w-28">
+                Capaian {summary.currShortTag}
+              </th>
+              <th className="py-2 px-2 text-center border border-white/75 w-24">GAP</th>
+              <th className="py-2 px-2 text-center border border-white/75 w-28">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, idx) => {
+              const zebra = idx % 2 === 0 ? "#D9E2F3" : "#EDF2FA";
+              const ketText =
+                r.currStatus === "Tercapai"
+                  ? "Tercapai"
+                  : r.currStatus === "Belum Tercapai"
+                    ? "Belum tercapai"
+                    : "Belum Input";
+              const isUnmet = r.currStatus === "Belum Tercapai";
+              return (
+                <tr key={`${r.code}-${idx}`} style={{ backgroundColor: zebra }}>
+                  <td className="py-[5.5px] sm:py-[6.5px] px-1.5 text-center border border-white/90 font-semibold text-slate-900 tabular-nums">
+                    {idx + 1}
+                  </td>
+                  <td className="py-[5.5px] sm:py-[6.5px] px-2.5 text-left border border-white/90 text-slate-900 leading-normal font-medium">
+                    {r.title}
+                  </td>
+                  <td className="py-[5.5px] sm:py-[6.5px] px-2 text-center border border-white/90 text-slate-900 font-medium tabular-nums">
+                    {r.target}
+                  </td>
+                  <td
+                    className={`py-[5.5px] sm:py-[6.5px] px-2 text-center border border-white/90 tabular-nums ${
+                      r.baseHasData
+                        ? r.baseStatus === "Belum Tercapai"
+                          ? "font-bold text-rose-700"
+                          : "font-bold text-slate-900"
+                        : "text-slate-400 font-medium"
+                    }`}
+                  >
+                    {r.baseCapaianText}
+                  </td>
+                  <td
+                    className={`py-[5.5px] sm:py-[6.5px] px-2 text-center border border-white/90 tabular-nums ${
+                      r.currHasData
+                        ? r.currStatus === "Belum Tercapai"
+                          ? "font-bold text-rose-700"
+                          : "font-bold text-slate-900"
+                        : "text-slate-400 font-medium"
+                    }`}
+                  >
+                    {r.currCapaianText}
+                  </td>
+                  <td className="py-[5.5px] sm:py-[6.5px] px-1.5 text-center border border-white/90 tabular-nums">
+                    {r.trendStatus === "no_data" ? (
+                      <span className="text-slate-400 font-medium">—</span>
+                    ) : r.trendStatus === "improved" ? (
+                      <span className="inline-flex items-center justify-center gap-0.5 font-extrabold text-emerald-700">
+                        <ArrowUpRight size={12} />
+                        <span>{r.deltaFormatted}</span>
+                      </span>
+                    ) : r.trendStatus === "declined" ? (
+                      <span className="inline-flex items-center justify-center gap-0.5 font-extrabold text-red-600">
+                        <ArrowDownRight size={12} />
+                        <span>{r.deltaFormatted}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center justify-center gap-0.5 font-semibold text-slate-600">
+                        <Minus size={11} />
+                        <span>0%</span>
+                      </span>
+                    )}
+                  </td>
+                  <td
+                    className={`py-[5.5px] sm:py-[6.5px] px-2 text-center border border-white/90 font-bold ${
+                      isUnmet
+                        ? "text-red-600"
+                        : r.currStatus === "Tercapai"
+                          ? "text-emerald-800"
+                          : "text-slate-400 font-medium"
+                    }`}
+                  >
+                    {ketText}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
@@ -593,38 +756,17 @@ export default function RapatPresentationDeck({
           </OfficialSlideTemplate>
         );
 
-      case "inm_table_prev":
+      case "inm_table_comparison":
         return (
           <OfficialSlideTemplate showTopRightLogo={false} slideIdx={safeSlideIdx} totalSlides={totalSlides}>
-            <div className="px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0">
-              <h3 className="text-center text-base sm:text-2xl font-black text-slate-900 uppercase mb-2">
+            <div className="px-5 pt-2.5 pb-1.5 flex flex-col flex-1 min-h-0">
+              <h3 className="text-center text-sm sm:text-xl font-black text-slate-900 uppercase tracking-tight mb-1.5">
                 {slide.title}
               </h3>
-              <div className="flex-1 overflow-hidden">
-                <OfficeSummaryTable
-                  rows={deck.inmPrevTable}
-                  headerColor="#4472C4"
-                  avgHeaderLabel={`Rata-rata Capaian ${deck.meta.prevPeriodTitle}`}
-                />
-              </div>
-            </div>
-          </OfficialSlideTemplate>
-        );
-
-      case "inm_table_curr":
-        return (
-          <OfficialSlideTemplate showTopRightLogo={false} slideIdx={safeSlideIdx} totalSlides={totalSlides}>
-            <div className="px-6 pt-3 pb-2 flex flex-col flex-1 min-h-0">
-              <h3 className="text-center text-base sm:text-2xl font-black text-slate-900 uppercase mb-2">
-                {slide.title}
-              </h3>
-              <div className="flex-1 overflow-hidden">
-                <OfficeSummaryTable
-                  rows={deck.inmCurrTable}
-                  headerColor="#4472C4"
-                  avgHeaderLabel={`Rata-rata Capaian ${deck.meta.periodTitle}`}
-                />
-              </div>
+              <InmComparisonSlideTable
+                rows={deck.inmComparisonTable}
+                summary={deck.inmComparisonSummary}
+              />
             </div>
           </OfficialSlideTemplate>
         );
@@ -752,14 +894,14 @@ export default function RapatPresentationDeck({
                 </p>
               </div>
               <div className="flex-1 overflow-hidden bg-white/95 border border-slate-200 rounded-xl p-3">
-                <table className="w-full border-collapse text-[10px] sm:text-[11px]">
+                <table className="w-full border-collapse text-[10.5px] sm:text-[11.5px]">
                   <thead>
                     <tr style={{ backgroundColor: "#4472C4" }} className="text-white font-bold">
-                      <th className="py-1.5 px-2 w-8 text-center">No</th>
-                      <th className="py-1.5 px-2 text-left">Unit Pemilik</th>
-                      <th className="py-1.5 px-2 text-left">Prioritas Risiko</th>
-                      <th className="py-1.5 px-2 text-left">Aksi Pengendalian</th>
-                      <th className="py-1.5 px-2 text-center w-28">Status</th>
+                      <th className="py-2 px-2.5 w-8 text-center">No</th>
+                      <th className="py-2 px-2.5 text-left">Unit Pemilik</th>
+                      <th className="py-2 px-2.5 text-left">Prioritas Risiko</th>
+                      <th className="py-2 px-2.5 text-left">Aksi Pengendalian</th>
+                      <th className="py-2 px-2.5 text-center w-28">Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -768,13 +910,13 @@ export default function RapatPresentationDeck({
                         key={r.no}
                         style={{ backgroundColor: i % 2 === 0 ? "#D9E2F3" : "#EDF2FA" }}
                       >
-                        <td className="py-1.5 px-2 text-center font-bold border border-white">
+                        <td className="py-2.5 px-2.5 text-center font-bold border border-white">
                           {r.no}
                         </td>
-                        <td className="py-1.5 px-2 font-bold border border-white">{r.unit}</td>
-                        <td className="py-1.5 px-2 border border-white">{r.pernyataan}</td>
-                        <td className="py-1.5 px-2 border border-white">{r.kontrol}</td>
-                        <td className="py-1.5 px-2 text-center font-bold border border-white text-[#064E3B]">
+                        <td className="py-2.5 px-2.5 font-bold border border-white leading-relaxed">{r.unit}</td>
+                        <td className="py-2.5 px-2.5 border border-white leading-relaxed">{r.pernyataan}</td>
+                        <td className="py-2.5 px-2.5 border border-white leading-relaxed">{r.kontrol}</td>
+                        <td className="py-2.5 px-2.5 text-center font-bold border border-white text-[#064E3B]">
                           {r.skor}
                         </td>
                       </tr>
@@ -796,18 +938,18 @@ export default function RapatPresentationDeck({
                 {slide.title}
               </h3>
               <div className="flex-1 overflow-hidden">
-                <table className="w-full border-collapse border border-white text-[9.5px] sm:text-[10.5px]">
+                <table className="w-full border-collapse border border-white text-[10px] sm:text-[11px]">
                   <thead>
                     <tr style={{ backgroundColor: "#C00000" }} className="text-white font-bold">
-                      <th className="py-1.5 px-2 text-center border border-white/80 w-10">No</th>
-                      <th className="py-1.5 px-2 text-left border border-white/80">Indikator</th>
-                      <th className="py-1.5 px-2 text-center border border-white/80 w-24">
+                      <th className="py-2 px-2 text-center border border-white/80 w-10">No</th>
+                      <th className="py-2 px-2.5 text-left border border-white/80">Indikator</th>
+                      <th className="py-2 px-2 text-center border border-white/80 w-24">
                         Standar
                       </th>
-                      <th className="py-1.5 px-2 text-center border border-white/80 w-32">
+                      <th className="py-2 px-2 text-center border border-white/80 w-32">
                         Rata-rata Capaian
                       </th>
-                      <th className="py-1.5 px-2 text-center border border-white/80 w-28">
+                      <th className="py-2 px-2 text-center border border-white/80 w-28">
                         Keterangan
                       </th>
                     </tr>
@@ -818,20 +960,20 @@ export default function RapatPresentationDeck({
                       const isUnmet = row.isMet === false;
                       return (
                         <tr key={row.no} style={{ backgroundColor: zebra }}>
-                          <td className="py-1 px-2 text-center border border-white font-bold text-slate-900 tabular-nums">
+                          <td className="py-2 px-2 text-center border border-white font-bold text-slate-900 tabular-nums">
                             {row.no}
                           </td>
-                          <td className="py-1 px-2 text-left border border-white text-slate-900 leading-tight">
+                          <td className="py-2 px-2.5 text-left border border-white text-slate-900 leading-normal">
                             {row.title}
                           </td>
-                          <td className="py-1 px-2 text-center border border-white text-slate-900 tabular-nums">
+                          <td className="py-2 px-2 text-center border border-white text-slate-900 tabular-nums">
                             {row.standar}
                           </td>
-                          <td className="py-1 px-2 text-center border border-white font-bold text-slate-900 tabular-nums">
+                          <td className="py-2 px-2 text-center border border-white font-bold text-slate-900 tabular-nums">
                             {row.capaianText}
                           </td>
                           <td
-                            className={`py-1 px-2 text-center border border-white font-bold ${
+                            className={`py-2 px-2 text-center border border-white font-bold ${
                               isUnmet
                                 ? "text-red-700"
                                 : row.isMet
@@ -1121,7 +1263,7 @@ export default function RapatPresentationDeck({
           </div>
         </div>
 
-        {/* Period Filter Controls */}
+        {/* Period & Year Comparison Filter Controls (Synced with Dashboard) */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-slate-700">
             <Calendar size={15} className="text-[#10a37f]" />
@@ -1146,9 +1288,17 @@ export default function RapatPresentationDeck({
             <select
               data-testid="pptx-bulan-select"
               value={periodFilter.bulan}
-              onChange={(e) =>
-                onChangePeriodFilter({ ...periodFilter, bulan: e.target.value })
-              }
+              onChange={(e) => {
+                const val = e.target.value;
+                onChangePeriodFilter({
+                  ...periodFilter,
+                  bulan: val,
+                  compareBulan:
+                    periodFilter.compareBulan === periodFilter.bulan
+                      ? val
+                      : periodFilter.compareBulan,
+                });
+              }}
               className="clay-select px-3.5 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
             >
               {MONTH_OPTIONS.map((m) => (
@@ -1163,9 +1313,17 @@ export default function RapatPresentationDeck({
             <select
               data-testid="pptx-triwulan-select"
               value={periodFilter.triwulan}
-              onChange={(e) =>
-                onChangePeriodFilter({ ...periodFilter, triwulan: e.target.value })
-              }
+              onChange={(e) => {
+                const val = e.target.value;
+                onChangePeriodFilter({
+                  ...periodFilter,
+                  triwulan: val,
+                  compareTriwulan:
+                    periodFilter.compareTriwulan === periodFilter.triwulan
+                      ? val
+                      : periodFilter.compareTriwulan,
+                });
+              }}
               className="clay-select px-3.5 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
             >
               <option value="1">Triwulan I (Jan – Mar)</option>
@@ -1179,9 +1337,17 @@ export default function RapatPresentationDeck({
             <select
               data-testid="pptx-semester-select"
               value={periodFilter.semester}
-              onChange={(e) =>
-                onChangePeriodFilter({ ...periodFilter, semester: e.target.value })
-              }
+              onChange={(e) => {
+                const val = e.target.value;
+                onChangePeriodFilter({
+                  ...periodFilter,
+                  semester: val,
+                  compareSemester:
+                    periodFilter.compareSemester === periodFilter.semester
+                      ? val
+                      : periodFilter.compareSemester,
+                });
+              }}
               className="clay-select px-3.5 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer"
             >
               <option value="1">Semester I (Jan – Jun)</option>
@@ -1192,10 +1358,89 @@ export default function RapatPresentationDeck({
           <select
             data-testid="pptx-tahun-select"
             value={periodFilter.tahun}
-            onChange={(e) =>
-              onChangePeriodFilter({ ...periodFilter, tahun: e.target.value })
-            }
+            onChange={(e) => {
+              const newYr = e.target.value;
+              const autoPrev = String(Math.max(2024, Number(newYr) - 1));
+              onChangePeriodFilter({
+                ...periodFilter,
+                tahun: newYr,
+                compareTahun:
+                  periodFilter.compareTahun === newYr
+                    ? autoPrev
+                    : periodFilter.compareTahun,
+              });
+            }}
             className="clay-select px-3.5 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer tabular-nums"
+          >
+            {["2024", "2025", "2026", "2027"].map((yr) => (
+              <option key={yr} value={yr}>
+                Tahun {yr}
+              </option>
+            ))}
+          </select>
+
+          <div className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" />
+
+          {/* Comparison Year / Period Controls (Integrated with Dashboard) */}
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1e3a8a]">
+            <GitCompareArrows size={15} className="text-[#4472C4]" />
+            <span>Pembanding:</span>
+          </div>
+
+          {periodFilter.periode === "Bulanan" && (
+            <select
+              data-testid="pptx-compare-bulan-select"
+              value={periodFilter.compareBulan}
+              onChange={(e) =>
+                onChangePeriodFilter({ ...periodFilter, compareBulan: e.target.value })
+              }
+              className="clay-select px-3 py-2 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+            >
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {periodFilter.periode === "Triwulan" && (
+            <select
+              data-testid="pptx-compare-triwulan-select"
+              value={periodFilter.compareTriwulan}
+              onChange={(e) =>
+                onChangePeriodFilter({ ...periodFilter, compareTriwulan: e.target.value })
+              }
+              className="clay-select px-3 py-2 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+            >
+              <option value="1">Triwulan I</option>
+              <option value="2">Triwulan II</option>
+              <option value="3">Triwulan III</option>
+              <option value="4">Triwulan IV</option>
+            </select>
+          )}
+
+          {periodFilter.periode === "Semester" && (
+            <select
+              data-testid="pptx-compare-semester-select"
+              value={periodFilter.compareSemester}
+              onChange={(e) =>
+                onChangePeriodFilter({ ...periodFilter, compareSemester: e.target.value })
+              }
+              className="clay-select px-3 py-2 text-xs font-bold text-slate-700 outline-none cursor-pointer"
+            >
+              <option value="1">Semester I</option>
+              <option value="2">Semester II</option>
+            </select>
+          )}
+
+          <select
+            data-testid="pptx-compare-tahun-select"
+            value={periodFilter.compareTahun}
+            onChange={(e) =>
+              onChangePeriodFilter({ ...periodFilter, compareTahun: e.target.value })
+            }
+            className="clay-select px-3 py-2 text-xs font-bold text-slate-700 outline-none cursor-pointer tabular-nums"
           >
             {["2024", "2025", "2026", "2027"].map((yr) => (
               <option key={yr} value={yr}>

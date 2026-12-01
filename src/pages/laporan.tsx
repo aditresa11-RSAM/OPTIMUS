@@ -564,24 +564,25 @@ export default function Laporan() {
 
       {/* 3D Hero Greeting Banner (Hidden during print) */}
       <div id="laporan-header-panel" className="no-print relative pt-0 group">
-        <div className="bg-white rounded-3xl border border-emerald-200/60 drop-shadow-card p-4 sm:p-5 md:py-5 md:px-6 relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 min-h-[152px] sm:min-h-[162px] transition-all duration-300">
+        <div className="bg-white rounded-3xl border border-emerald-200/60 drop-shadow-card p-4 sm:p-5 md:py-5 md:px-6 relative overflow-hidden flex flex-col lg:flex-row items-center justify-between gap-4 min-h-[152px] sm:min-h-[162px] lg:min-h-[192px] transition-all duration-300">
           <div className="absolute top-0 left-8 right-8 h-[1.5px] bg-gradient-to-r from-transparent via-emerald-400/30 to-transparent pointer-events-none" />
           <div className="hidden lg:block absolute right-0 top-0 bottom-0 w-[55%] xl:w-[50%] pointer-events-none z-0 overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/uploads/hospital_background_3d.png?v=3"
               alt="Gedung RSUD Al-Mulk 3D"
+              decoding="async"
               className="w-full h-full object-cover object-[center_35%] opacity-100 select-none"
             />
           </div>
 
           <div className="relative z-10 flex items-start gap-3.5 md:gap-4 flex-1 min-w-0 w-full lg:max-w-[60%] xl:max-w-[62%]">
-            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_12px_rgba(16,163,127,0.4)]" />
+            <div className="w-1.5 self-stretch bg-[#10a37f] rounded-full shrink-0 shadow-[0_0_10px_rgba(16,163,127,0.35)]" />
             <div className="space-y-1.5 sm:space-y-2 min-w-0">
               <h1 className="text-2xl sm:text-3xl md:text-[31px] font-extrabold text-[#10a37f] tracking-tight leading-tight">
                 LAPORAN MUTU TERINTEGRASI
               </h1>
-              <p className="text-xs sm:text-[13px] md:text-sm font-bold text-slate-800 leading-snug pt-0.5">
+              <p className="text-sm sm:text-[15px] md:text-base font-bold text-slate-800 leading-snug pt-0.5">
                 Dokumentasi Resmi, Evaluasi Capaian, dan Analisis Mutu Rumah Sakit
               </p>
               <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed italic max-w-xl">
@@ -596,9 +597,10 @@ export default function Laporan() {
         <div className="relative lg:absolute lg:bottom-[1px] lg:right-5 xl:right-8 z-20 flex justify-center lg:justify-end mt-2 lg:mt-0 pointer-events-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/uploads/laporan_character_popout.png"
+            src="/uploads/laporan_character_popout_v2.png"
             alt="Laporan Mutu RS 3D"
-            className="h-[145px] sm:h-[160px] lg:h-[174px] xl:h-[182px] w-auto object-contain object-bottom drop-shadow-[0_10px_20px_rgba(0,95,58,0.22)] transition-transform duration-500 group-hover:scale-[1.03] origin-bottom"
+            decoding="async"
+            className="h-[150px] sm:h-[168px] lg:h-[180px] xl:h-[188px] w-auto object-contain object-bottom origin-bottom select-none"
           />
         </div>
       </div>

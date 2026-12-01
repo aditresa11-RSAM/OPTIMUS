@@ -3837,16 +3837,16 @@ export default function OfficialMutuReport({
                   contentEditable
                   suppressContentEditableWarning
                   spellCheck={false}
-                  className="absolute left-0 right-0 flex flex-col items-center justify-center text-center px-10 outline-none cursor-text"
+                  className="official-cover-title absolute left-0 right-0 flex flex-col items-center justify-center text-center px-8 gap-1.5 outline-none cursor-text"
                   style={{ top: "67.2%", height: "19.5%" }}
                 >
-                  <h1 className="font-sans font-black text-white uppercase tracking-wide text-[21px] leading-snug drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+                  <h1 className="font-black text-[#ffffff] uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">
                     LAPORAN TERINTEGRASI PENINGKATAN MUTU DAN KESELAMATAN PASIEN
                   </h1>
-                  <p className="font-sans font-extrabold text-lime-300 uppercase tracking-wider text-[17px] mt-2 drop-shadow-[0_1px_4px_rgba(0,0,0,0.4)]">
+                  <p className="font-black text-[#ffffff] uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">
                     {period.coverPeriodBanner}
                   </p>
-                  <p className="font-sans font-bold text-white/95 uppercase tracking-[0.18em] text-[12px] mt-2">
+                  <p className="font-black text-[#ffffff] uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">
                     UOBK RSUD AL-MULK KOTA SUKABUMI
                   </p>
                 </div>

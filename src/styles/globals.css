@@ -593,6 +593,16 @@ html body .official-f4-page svg text {
   font-family: Arial, "Helvetica Neue", Helvetica, sans-serif !important;
 }
 
+html body .official-f4-page .official-cover-title,
+html body .official-f4-page .official-cover-title * {
+  font-family: "Arial Black", "Arial", "Helvetica Neue", Helvetica, sans-serif !important;
+  font-weight: 900 !important;
+  font-size: 17pt !important;
+  color: #ffffff !important;
+  line-height: 1.32 !important;
+  letter-spacing: 0.015em !important;
+}
+
 .official-f4-page {
   width: 215mm;
   min-width: 215mm;

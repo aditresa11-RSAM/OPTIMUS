@@ -132,16 +132,21 @@ export default function RapatKoordinasiPage() {
   const [editingDraft, setEditingDraft] = useState<RapatKoordinasiRecord | null>(null);
   const [saveToast, setSaveToast] = useState<string>("");
 
-  // Period filter for PowerPoint presentation (synced with all OPTIMUS mutu inputs)
+  // Period & Comparison filter for PowerPoint presentation (synced with Dashboard & all OPTIMUS mutu inputs)
   const [periodFilter, setPeriodFilter] = useState<RapatPresentationPeriodFilter>(() => {
     const now = new Date();
     const q = Math.floor(now.getMonth() / 3) + 1;
+    const yr = now.getFullYear();
     return {
       periode: "Triwulan",
       bulan: String(now.getMonth()),
       triwulan: String(q),
       semester: q <= 2 ? "1" : "2",
-      tahun: String(now.getFullYear()),
+      tahun: String(yr),
+      compareTahun: String(yr - 1),
+      compareBulan: String(now.getMonth()),
+      compareTriwulan: String(q),
+      compareSemester: q <= 2 ? "1" : "2",
     };
   });
 
@@ -250,6 +255,10 @@ export default function RapatKoordinasiPage() {
                   triwulan: String(latestQ),
                   semester: latestQ <= 2 ? "1" : "2",
                   tahun: String(yr),
+                  compareTahun: String(yr - 1),
+                  compareBulan: String(mo),
+                  compareTriwulan: String(latestQ),
+                  compareSemester: latestQ <= 2 ? "1" : "2",
                 };
               });
             }
@@ -383,8 +392,16 @@ export default function RapatKoordinasiPage() {
         reportModel,
         rapatRecord: activeRecord,
         dataMutuList,
+        indicatorProfiles,
+        comparePeriod: {
+          periode: periodFilter.periode,
+          bulan: periodFilter.compareBulan,
+          triwulan: periodFilter.compareTriwulan,
+          semester: periodFilter.compareSemester,
+          tahun: periodFilter.compareTahun,
+        },
       }),
-    [reportModel, activeRecord, dataMutuList],
+    [reportModel, activeRecord, dataMutuList, indicatorProfiles, periodFilter],
   );
 
   const handleOpenNewForm = () => {

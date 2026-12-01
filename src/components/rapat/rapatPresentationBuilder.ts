@@ -3,10 +3,20 @@ import {
   fmtPct,
   INM_13_SPECS,
   parseTargetNumber,
-  isReverseTarget,
   evaluateTargetMet,
 } from "../laporan/laporanAggregation";
-import { DataMutuPayload } from "@/store/useStore";
+import { DataMutuPayload, IndicatorProfile } from "@/store/useStore";
+import {
+  INDONESIAN_MONTHS,
+  aggregateEntriesCapaian,
+  isReverseIndicatorTarget,
+} from "@/lib/mutuSync";
+import {
+  PeriodFilterConfig,
+  filterDataMutuByPeriod,
+  formatPeriodDisplayLabel,
+  formatShortPeriodTag,
+} from "@/lib/mutuComparison";
 import {
   RapatKoordinasiRecord,
   formatIndonesianDateWithDay,
@@ -27,6 +37,45 @@ export interface PresentationIndicatorRow {
   capaianNum: number | null;
   targetNum: number;
   status: "Tercapai" | "Belum Tercapai" | "Belum Ada Data";
+}
+
+export interface PresentationComparisonFilter {
+  periode: string; // "Bulanan" | "Triwulan" | "Semester" | "Tahunan"
+  bulan: string; // "0".."11"
+  triwulan: string; // "1".."4"
+  semester: string; // "1".."2"
+  tahun: string; // e.g. "2025"
+}
+
+export interface PresentationInmComparisonRow {
+  code: string;
+  title: string;
+  target: string;
+  targetNum: number;
+  isReverse: boolean;
+  baseCapaianText: string;
+  baseCapaianNum: number | null;
+  baseHasData: boolean;
+  baseStatus: "Tercapai" | "Belum Tercapai" | "Belum Ada Data";
+  currCapaianText: string;
+  currCapaianNum: number | null;
+  currHasData: boolean;
+  currStatus: "Tercapai" | "Belum Tercapai" | "Belum Ada Data";
+  deltaVal: number | null;
+  deltaFormatted: string;
+  trendStatus: "improved" | "declined" | "unchanged" | "no_data";
+}
+
+export interface PresentationInmComparisonSummary {
+  baseLabel: string;
+  currLabel: string;
+  baseShortTag: string;
+  currShortTag: string;
+  baseTercapai: number;
+  currTercapai: number;
+  improved: number;
+  declined: number;
+  unchanged: number;
 }
 
 export interface PresentationPdsaBlock {
@@ -119,8 +168,7 @@ export type PresentationSlideKind =
   | "cover"
   | "pejuang_mutu"
   | "inm_overview"
-  | "inm_table_prev"
-  | "inm_table_curr"
+  | "inm_table_comparison"
   | "inm_detail"
   | "kemenkes_inm"
   | "imprs_cover"
@@ -171,6 +219,8 @@ export interface PresentationDeckPayload {
   inmPart2: PresentationIndicatorRow[];
   inmPrevTable: PresentationIndicatorRow[];
   inmCurrTable: PresentationIndicatorRow[];
+  inmComparisonTable: PresentationInmComparisonRow[];
+  inmComparisonSummary: PresentationInmComparisonSummary;
   inmDetails: PresentationInmDetailSlideData[];
   inmSummary: {
     met: number;
@@ -271,50 +321,72 @@ function shortDomainLabel(domain: string): string {
   return "Administrasi & Manajemen";
 }
 
-function resolvePrevPeriodTitle(reportModel: OfficialReportModel): string {
-  const { period } = reportModel;
-  const pYear = period.prevPeriodMonths.year;
-  if (period.periode === "Semester") {
-    return period.semester === "1"
-      ? `TAHUN ${pYear} SEMESTER II`
-      : `TAHUN ${pYear} SEMESTER I`;
-  }
-  if (period.periode === "Triwulan") {
-    const prevRom = period.prevPeriodShortLabel.replace(/^TW\s+/i, "").trim();
-    return `TRIWULAN ${prevRom} TAHUN ${pYear}`;
-  }
-  if (period.periode === "Bulanan") {
-    return `${period.prevPeriodShortLabel.toUpperCase()} TAHUN ${pYear}`;
-  }
-  return `TAHUN ${pYear}`;
+export function toDashboardPeriodConfig(
+  filter: PresentationComparisonFilter,
+): PeriodFilterConfig {
+  const mIdx = Math.max(0, Math.min(11, Number(filter.bulan) || 0));
+  const twNum = Math.max(1, Math.min(4, Number(filter.triwulan) || 1));
+  const semNum = filter.semester === "2" ? 2 : 1;
+  return {
+    periodeMode: filter.periode || "Triwulan",
+    bulan: INDONESIAN_MONTHS[mIdx] || "Januari",
+    triwulan: `Triwulan ${twNum}`,
+    semester: `Semester ${semNum}`,
+    tahun: filter.tahun || String(new Date().getFullYear()),
+  };
 }
 
-function computePrevInmAvg(
-  records: DataMutuPayload[],
-  year: string,
-  monthIndices: number[],
-): number | null {
-  const vals: number[] = [];
-  monthIndices.forEach((mIdx) => {
-    const matched = records.filter((r) => {
-      if (!r.tanggal || r.kategori === "IKP") return false;
-      const dt = new Date(r.tanggal);
-      return String(dt.getFullYear()) === year && dt.getMonth() === mIdx;
-    });
-    if (matched.length === 0) return;
-    let num = 0;
-    let den = 0;
-    let sumCap = 0;
-    matched.forEach((r) => {
-      num += Number(r.numerator) || 0;
-      den += Number(r.denominator) || 0;
-      sumCap += Number(r.capaian) || 0;
-    });
-    const avg = den > 0 ? (num / den) * 100 : sumCap / matched.length;
-    vals.push(Number(avg.toFixed(2)));
+function formatComparisonDelta(deltaVal: number): string {
+  const rounded = Number(deltaVal.toFixed(1));
+  const sign = rounded > 0 ? "+" : "";
+  const formatted = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(1).replace(".", ",");
+  return `${sign}${formatted}%`;
+}
+
+function resolveMatchedInmProfile(
+  spec: (typeof INM_13_SPECS)[number] | undefined,
+  indicatorProfiles: IndicatorProfile[],
+): IndicatorProfile | undefined {
+  if (!spec || indicatorProfiles.length === 0) return undefined;
+  const idSet = new Set(spec.matchIds.map((x) => x.toLowerCase()));
+  const inmOnly = indicatorProfiles.filter(
+    (p) => (p.category || "").trim().toUpperCase() === "INM",
+  );
+  const byId = inmOnly.find((p) => idSet.has(String(p.id || "").toLowerCase()));
+  if (byId) return byId;
+  return inmOnly.find((p) => {
+    const titleLower = (p.indicator_title || "").toLowerCase();
+    if (titleLower.includes("dokter") && titleLower.includes("kebersihan tangan")) {
+      return false;
+    }
+    return spec.titleKeywords.some((kw) => titleLower.includes(kw.toLowerCase()));
   });
-  if (vals.length === 0) return null;
-  return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2));
+}
+
+function filterEntriesForInmSpec(
+  entries: DataMutuPayload[],
+  spec: (typeof INM_13_SPECS)[number] | undefined,
+  matchedProfile: IndicatorProfile | undefined,
+): DataMutuPayload[] {
+  if (!spec) return [];
+  const idSet = new Set(spec.matchIds.map((x) => x.toLowerCase()));
+  if (matchedProfile?.id) {
+    idSet.add(String(matchedProfile.id).toLowerCase());
+  }
+  return entries.filter((d) => {
+    if (d.kategori === "IKP") return false;
+    const indId = String(d.indikator_id || "").toLowerCase();
+    if (indId && idSet.has(indId)) return true;
+    const indName = String(d.indikator_name || "").toLowerCase();
+    if (indName.includes("dokter") && indName.includes("kebersihan tangan")) {
+      return false;
+    }
+    return Boolean(
+      indName && spec.titleKeywords.some((kw) => indName.includes(kw.toLowerCase())),
+    );
+  });
 }
 
 // Official RSUD Al-Mulk PDSA Templates per INM key matching PPT Slides 6..18
@@ -596,10 +668,44 @@ export function buildRapatPresentationDeck(params: {
   reportModel: OfficialReportModel;
   rapatRecord: RapatKoordinasiRecord;
   dataMutuList?: DataMutuPayload[];
+  indicatorProfiles?: IndicatorProfile[];
+  comparePeriod?: PresentationComparisonFilter;
 }): PresentationDeckPayload {
-  const { reportModel, rapatRecord, dataMutuList = [] } = params;
+  const {
+    reportModel,
+    rapatRecord,
+    dataMutuList = [],
+    indicatorProfiles = [],
+    comparePeriod,
+  } = params;
   const { period } = reportModel;
-  const prevPeriodTitle = resolvePrevPeriodTitle(reportModel);
+
+  // Dashboard-aligned current & comparison period configurations (default: Year-over-Year)
+  const currPeriodFilter: PresentationComparisonFilter = {
+    periode: period.periode,
+    bulan: period.bulan,
+    triwulan: period.triwulan,
+    semester: period.semester,
+    tahun: period.currYear,
+  };
+  const effectiveCompareFilter: PresentationComparisonFilter = comparePeriod
+    ? { ...comparePeriod, periode: period.periode }
+    : {
+        periode: period.periode,
+        bulan: period.bulan,
+        triwulan: period.triwulan,
+        semester: period.semester,
+        tahun: period.prevYear,
+      };
+
+  const currDashConfig = toDashboardPeriodConfig(currPeriodFilter);
+  const baseDashConfig = toDashboardPeriodConfig(effectiveCompareFilter);
+
+  const currPeriodLabel = formatPeriodDisplayLabel(currDashConfig);
+  const basePeriodLabel = formatPeriodDisplayLabel(baseDashConfig);
+  const currShortTag = formatShortPeriodTag(currDashConfig);
+  const baseShortTag = formatShortPeriodTag(baseDashConfig);
+  const prevPeriodTitle = basePeriodLabel.toUpperCase();
 
   const agendaItems = parseBulletLines(rapatRecord.susunanAcara, [
     "Pembukaan dan Arahan Direktur UOBK RSUD Al-Mulk",
@@ -608,53 +714,112 @@ export function buildRapatPresentationDeck(params: {
     "Penetapan Rekomendasi & Rencana Tindak Lanjut (RTL)",
   ]).slice(0, 6);
 
-  // Slide 4: Previous period INM Table (using exact prevPeriodMonths if dataMutuList passed, else prevYearAvg)
-  const inmPrevTable: PresentationIndicatorRow[] = reportModel.inmList.map((item, idx) => {
-    const spec = INM_13_SPECS[idx];
-    let prevAvgVal = item.prevYearAvg;
-    if (dataMutuList.length > 0 && spec) {
-      const idSet = new Set(spec.matchIds.map((x) => x.toLowerCase()));
-      const specRecs = dataMutuList.filter((d) => {
-        if (d.kategori === "IKP") return false;
-        const indId = String(d.indikator_id || "").toLowerCase();
-        if (indId && idSet.has(indId)) return true;
-        const indName = String(d.indikator_name || "").toLowerCase();
-        return Boolean(
-          indName && spec.titleKeywords.some((kw) => indName.includes(kw.toLowerCase())),
-        );
-      });
-      prevAvgVal = computePrevInmAvg(
-        specRecs,
-        period.prevPeriodMonths.year,
-        period.prevPeriodMonths.monthIndices,
-      );
-    }
-    const prevMet = evaluateTargetMet(
-      prevAvgVal,
-      item.targetText,
-      isReverseTarget(item.targetText, item.reverse),
-    );
-    const hasPrev = prevAvgVal !== null;
-    return {
-      code: item.code,
-      title: item.title,
-      target: item.targetText,
-      capaianText: hasPrev ? fmtPct(prevAvgVal) : "Belum Input",
-      capaianNum: prevAvgVal,
-      targetNum: item.targetNum,
-      status: resolveStatus(prevMet, hasPrev),
-    };
-  });
+  // Filter live mutu entries using the exact Dashboard comparison utility
+  const baseFilteredEntries = filterDataMutuByPeriod(dataMutuList, baseDashConfig);
+  const currFilteredEntries = filterDataMutuByPeriod(dataMutuList, currDashConfig);
 
-  // Slide 5: Current period INM Table
-  const inmCurrTable: PresentationIndicatorRow[] = reportModel.inmList.map((item) => ({
-    code: item.code,
-    title: item.title,
-    target: item.targetText,
-    capaianText: item.hasCurrData ? fmtPct(item.currYearAvg) : "Belum Input",
-    capaianNum: item.hasCurrData ? item.currYearAvg : null,
-    targetNum: item.targetNum,
-    status: resolveStatus(item.isMet, item.hasCurrData),
+  // Merged Slide 4: Dashboard-integrated INM Year/Period Comparison Table
+  const inmComparisonTable: PresentationInmComparisonRow[] = reportModel.inmList.map(
+    (item, idx) => {
+      const spec = INM_13_SPECS[idx];
+      const matchedProfile = resolveMatchedInmProfile(spec, indicatorProfiles);
+      const isRev = isReverseIndicatorTarget(
+        matchedProfile?.target ?? item.targetText,
+        matchedProfile?.reverse ?? item.reverse,
+      );
+
+      let baseAvgVal: number | null = item.prevYearAvg;
+      let currAvgVal: number | null = item.hasCurrData ? item.currYearAvg : null;
+
+      if (dataMutuList.length > 0 && spec) {
+        const baseMatches = filterEntriesForInmSpec(baseFilteredEntries, spec, matchedProfile);
+        const currMatches = filterEntriesForInmSpec(currFilteredEntries, spec, matchedProfile);
+        baseAvgVal =
+          baseMatches.length > 0
+            ? Number(aggregateEntriesCapaian(baseMatches).capaian.toFixed(2))
+            : null;
+        currAvgVal =
+          currMatches.length > 0
+            ? Number(aggregateEntriesCapaian(currMatches).capaian.toFixed(2))
+            : null;
+      }
+
+      const baseHasData = baseAvgVal !== null;
+      const currHasData = currAvgVal !== null;
+
+      const baseMet = evaluateTargetMet(baseAvgVal, item.targetText, isRev);
+      const currMet = evaluateTargetMet(currAvgVal, item.targetText, isRev);
+
+      let deltaVal: number | null = null;
+      let deltaFormatted = "-";
+      let trendStatus: "improved" | "declined" | "unchanged" | "no_data" = "no_data";
+
+      if (baseHasData || currHasData) {
+        const cNum = currAvgVal ?? 0;
+        const bNum = baseAvgVal ?? 0;
+        deltaVal = Number((cNum - bNum).toFixed(1));
+        deltaFormatted = formatComparisonDelta(deltaVal);
+        if (Math.abs(deltaVal) < 0.05) {
+          trendStatus = "unchanged";
+        } else if (isRev) {
+          trendStatus = deltaVal < 0 ? "improved" : "declined";
+        } else {
+          trendStatus = deltaVal > 0 ? "improved" : "declined";
+        }
+      }
+
+      return {
+        code: item.code,
+        title: matchedProfile?.indicator_title || item.title,
+        target: item.targetText,
+        targetNum: parseTargetNumber(matchedProfile?.target ?? item.targetText, item.targetNum),
+        isReverse: isRev,
+        baseCapaianText: baseHasData ? fmtPct(baseAvgVal) : "Belum Input",
+        baseCapaianNum: baseAvgVal,
+        baseHasData,
+        baseStatus: resolveStatus(baseMet, baseHasData),
+        currCapaianText: currHasData ? fmtPct(currAvgVal) : "Belum Input",
+        currCapaianNum: currAvgVal,
+        currHasData,
+        currStatus: resolveStatus(currMet, currHasData),
+        deltaVal,
+        deltaFormatted,
+        trendStatus,
+      };
+    },
+  );
+
+  const inmComparisonSummary: PresentationInmComparisonSummary = {
+    baseLabel: basePeriodLabel,
+    currLabel: currPeriodLabel,
+    baseShortTag,
+    currShortTag,
+    baseTercapai: inmComparisonTable.filter((r) => r.baseStatus === "Tercapai").length,
+    currTercapai: inmComparisonTable.filter((r) => r.currStatus === "Tercapai").length,
+    improved: inmComparisonTable.filter((r) => r.trendStatus === "improved").length,
+    declined: inmComparisonTable.filter((r) => r.trendStatus === "declined").length,
+    unchanged: inmComparisonTable.filter((r) => r.trendStatus === "unchanged").length,
+  };
+
+  // Preserve inmPrevTable & inmCurrTable arrays synced from the comparison rows
+  const inmPrevTable: PresentationIndicatorRow[] = inmComparisonTable.map((r) => ({
+    code: r.code,
+    title: r.title,
+    target: r.target,
+    capaianText: r.baseCapaianText,
+    capaianNum: r.baseCapaianNum,
+    targetNum: r.targetNum,
+    status: r.baseStatus,
+  }));
+
+  const inmCurrTable: PresentationIndicatorRow[] = inmComparisonTable.map((r) => ({
+    code: r.code,
+    title: r.title,
+    target: r.target,
+    capaianText: r.currCapaianText,
+    capaianNum: r.currCapaianNum,
+    targetNum: r.targetNum,
+    status: r.currStatus,
   }));
 
   const inmPart1 = inmCurrTable.slice(0, 7);
@@ -961,21 +1126,12 @@ export function buildRapatPresentationDeck(params: {
   });
 
   pushSlide({
-    id: "slide-inm-prev-table",
-    kind: "inm_table_prev",
-    navTitle: `INM (${period.prevPeriodShortLabel})`,
-    title: `CAPAIAN INM ${prevPeriodTitle}`,
-    subtitle: `Pembanding Periode Sebelumnya (${prevPeriodTitle})`,
-    speakerNotes: `Rekapitulasi capaian 13 INM pada periode pembanding sebelumnya (${prevPeriodTitle}).`,
-  });
-
-  pushSlide({
-    id: "slide-inm-curr-table",
-    kind: "inm_table_curr",
-    navTitle: `INM (${period.shortPeriodTitle.replace("Tahun ", "")})`,
-    title: `CAPAIAN INM ${period.shortPeriodTitle.toUpperCase()}`,
-    subtitle: `${reportModel.inmMetCount} tercapai dari ${reportModel.inmMeasuredCount} INM terukur (${fmtPct(reportModel.inmPct)})`,
-    speakerNotes: `Rekapitulasi capaian 13 INM pada periode berjalan (${period.shortPeriodTitle}): ${reportModel.inmMetCount} indikator tercapai target.`,
+    id: "slide-inm-comparison-table",
+    kind: "inm_table_comparison",
+    navTitle: `INM (${baseShortTag} vs ${currShortTag})`,
+    title: `PERBANDINGAN CAPAIAN INM ${basePeriodLabel.toUpperCase()} VS ${currPeriodLabel.toUpperCase()}`,
+    subtitle: `${baseShortTag}: ${inmComparisonSummary.baseTercapai}/13 Tercapai · ${currShortTag}: ${inmComparisonSummary.currTercapai}/13 Tercapai · ${inmComparisonSummary.improved} Meningkat`,
+    speakerNotes: `Perbandingan capaian 13 Indikator Nasional Mutu (INM) terintegrasi data Dashboard antara ${basePeriodLabel} (${inmComparisonSummary.baseTercapai}/13 tercapai) dan ${currPeriodLabel} (${inmComparisonSummary.currTercapai}/13 tercapai), dengan ${inmComparisonSummary.improved} indikator membaik.`,
   });
 
   inmDetails.forEach((d, idx) => {
@@ -1113,6 +1269,8 @@ export function buildRapatPresentationDeck(params: {
     inmPart2,
     inmPrevTable,
     inmCurrTable,
+    inmComparisonTable,
+    inmComparisonSummary,
     inmDetails,
     inmSummary: {
       met: reportModel.inmMetCount,
