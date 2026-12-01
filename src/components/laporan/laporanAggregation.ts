@@ -42,8 +42,8 @@ const MONTH_META: MonthColumn[] = [
   { monthIndex: 4, short: "Mei", full: "Mei", upper: "MEI" },
   { monthIndex: 5, short: "Jun", full: "Juni", upper: "JUNI" },
   { monthIndex: 6, short: "Jul", full: "Juli", upper: "JULI" },
-  { monthIndex: 7, short: "Agu", full: "Agustus", upper: "AGUSTUS" },
-  { monthIndex: 8, short: "Sep", full: "September", upper: "SEPTEMBER" },
+  { monthIndex: 7, short: "Agust", full: "Agustus", upper: "AGUSTUS" },
+  { monthIndex: 8, short: "Sept", full: "September", upper: "SEPTEMBER" },
   { monthIndex: 9, short: "Okt", full: "Oktober", upper: "OKTOBER" },
   { monthIndex: 10, short: "Nov", full: "November", upper: "NOVEMBER" },
   { monthIndex: 11, short: "Des", full: "Desember", upper: "DESEMBER" },
@@ -1551,7 +1551,7 @@ export function buildOfficialReportModel(params: {
     sentinel = 0;
 
   const monthlyTrend = period.monthCols.map((mc) => ({
-    monthUpper: mc.upper,
+    monthUpper: mc.short.toUpperCase(),
     knc: 0,
     ktc: 0,
     ktd: 0,

@@ -623,14 +623,10 @@ html body .official-f4-page svg text {
 
 @media screen {
   .official-f4-page {
-    content-visibility: auto;
-    contain-intrinsic-size: 215mm 330mm;
     contain: layout style paint;
   }
 
   .official-f4-page.official-f4-landscape {
-    content-visibility: auto;
-    contain-intrinsic-size: 330mm 215mm;
     contain: layout style paint;
   }
 }
@@ -644,6 +640,12 @@ html body .official-f4-page svg text {
 .official-f4-landscape .official-f4-body {
   font-size: 10pt;
   line-height: 1.35;
+}
+
+.official-f4-page table[data-autofit-compact="true"] th,
+.official-f4-page table[data-autofit-compact="true"] td {
+  padding-left: 2.5px !important;
+  padding-right: 2.5px !important;
 }
 
 .official-cover-page {

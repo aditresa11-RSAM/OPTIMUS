@@ -84,6 +84,70 @@ const F4Page: React.FC<{
   children: React.ReactNode;
 }> = React.memo(({ id, pageLabel, isCover = false, orientation = "portrait", children }) => {
   const isLandscape = orientation === "landscape";
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isCover) return;
+    const bodyEl = bodyRef.current;
+    const contentEl = contentRef.current;
+    if (!bodyEl || !contentEl) return;
+
+    const applyAutoFit = () => {
+      const availW = bodyEl.clientWidth;
+      const availH = bodyEl.clientHeight;
+      if (availW <= 0 || availH <= 0) return;
+
+      // 1. Reset any previous inline auto-fit adjustments
+      contentEl.style.zoom = "";
+      const tables = contentEl.querySelectorAll<HTMLTableElement>("table");
+      tables.forEach((tbl) => {
+        tbl.style.fontSize = "";
+        tbl.style.zoom = "";
+        tbl.removeAttribute("data-autofit-compact");
+      });
+
+      // 2. Auto-shrink font size (and cell padding / zoom if still wider) on any table exceeding paper margin width
+      tables.forEach((tbl) => {
+        if (tbl.scrollWidth > availW + 1) {
+          tbl.setAttribute("data-autofit-compact", "true");
+        }
+        if (tbl.scrollWidth > availW + 1) {
+          const computedFontPx = parseFloat(window.getComputedStyle(tbl).fontSize) || 13.33;
+          const widthRatio = (availW - 2) / tbl.scrollWidth;
+          const targetFontPx = Math.max(7, Math.floor(computedFontPx * widthRatio * 10) / 10);
+          tbl.style.fontSize = `${targetFontPx}px`;
+        }
+        if (tbl.scrollWidth > availW + 1) {
+          const remainingRatio = Math.max(0.62, (availW - 2) / tbl.scrollWidth);
+          tbl.style.zoom = String(Number(remainingRatio.toFixed(3)));
+        }
+      });
+
+      // 3. Auto-fit whole page content vertically & horizontally if content exceeds F4 paper margins
+      const contentH = contentEl.scrollHeight;
+      const contentW = contentEl.scrollWidth;
+      if (contentH > availH + 1 || contentW > availW + 1) {
+        const hRatio = contentH > availH ? (availH - 2) / contentH : 1;
+        const wRatio = contentW > availW ? (availW - 2) / contentW : 1;
+        const pageZoom = Math.max(0.62, Math.min(1, hRatio, wRatio));
+        if (pageZoom < 0.998) {
+          contentEl.style.zoom = String(Number(pageZoom.toFixed(3)));
+          if (bodyEl.scrollHeight > availH + 1 || bodyEl.scrollWidth > availW + 1) {
+            const h2 = bodyEl.scrollHeight > availH ? (availH - 2) / bodyEl.scrollHeight : 1;
+            const w2 = bodyEl.scrollWidth > availW ? (availW - 2) / bodyEl.scrollWidth : 1;
+            const refinedZoom = Math.max(0.58, pageZoom * Math.min(h2, w2) * 0.99);
+            contentEl.style.zoom = String(Number(refinedZoom.toFixed(3)));
+          }
+        }
+      }
+    };
+
+    applyAutoFit();
+    const rafId = window.requestAnimationFrame(applyAutoFit);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [children, isCover, orientation]);
+
   return (
     <section
       id={id}
@@ -100,12 +164,15 @@ const F4Page: React.FC<{
       ) : (
         <>
           <div
+            ref={bodyRef}
             className="official-f4-body flex-1 min-h-0 overflow-hidden outline-none cursor-text"
             contentEditable
             suppressContentEditableWarning
             spellCheck={false}
           >
-            {children}
+            <div ref={contentRef} className="official-f4-content w-full">
+              {children}
+            </div>
           </div>
           {pageLabel && (
             <footer
@@ -1551,6 +1618,16 @@ export default function OfficialMutuReport({
       ),
     });
 
+    const mLen = period.monthCols.length;
+    const monthlyTableTextClass =
+      mLen > 6
+        ? "text-[8pt] leading-[1.2]"
+        : mLen > 3
+          ? "text-[9pt] leading-[1.25]"
+          : "text-[10pt] leading-[1.35]";
+    const monthlyCellPadClass =
+      mLen > 6 ? "px-1 py-1" : mLen > 3 ? "px-1.5 py-1" : "px-2 py-1.5";
+
     // -----------------------------------------------------------------------
     // BAB V: HASIL KERJA
     // 5.1 Realisasi Program Mutu (2 Individual F4 Pages — Hal. 17, 18)
@@ -1562,7 +1639,7 @@ export default function OfficialMutuReport({
       content: (
         <div>
           <ChapterHeader bab="BAB V" title="HASIL KERJA" />
-          <div className="space-y-2.5 text-justify text-[12pt] leading-[1.5]">
+          <div className="space-y-2 text-justify text-[12pt] leading-[1.45]">
             <p className="indent-8">
               Strategi pencapaian tujuan dan sasaran merupakan penjabaran operasional kebijakan dan
               program sebagai upaya pencapaian target (sasaran kerja) Tim Mutu RSUD Al-Mulk.
@@ -1578,33 +1655,33 @@ export default function OfficialMutuReport({
               <strong>{period.shortPeriodTitle}</strong> ({period.rangeLabel}) adalah sebagai
               berikut:
             </p>
-            <h3 className="font-bold uppercase text-[12pt] pt-1">5.1 Realisasi Program Mutu</h3>
+            <h3 className="font-bold uppercase text-[12pt] pt-0.5">5.1 Realisasi Program Mutu</h3>
             <p>
               Realisasi program peningkatan mutu {period.shortPeriodTitle} adalah sebagai berikut:
             </p>
-            <p className="text-center font-bold text-[11.5pt] pt-1">
+            <p className="text-center font-bold text-[11pt] pt-0.5">
               Tabel 5.1 Realisasi Program Peningkatan Mutu {period.shortPeriodTitle}
               <br />
               RSUD Al-Mulk Kota Sukabumi
             </p>
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35]">
+            <table className="w-full border-collapse border border-slate-900 text-[10pt] leading-[1.3]">
               <thead>
                 <tr className="bg-slate-100 font-bold text-center">
-                  <th className="border border-slate-900 px-2 py-1.5 w-9">NO</th>
-                  <th className="border border-slate-900 px-2.5 py-1.5 w-[38%]">PROGRAM</th>
-                  <th className="border border-slate-900 px-2.5 py-1.5">REALISASI</th>
+                  <th className="border border-slate-900 px-2 py-1 w-9">NO</th>
+                  <th className="border border-slate-900 px-2.5 py-1 w-[38%]">PROGRAM</th>
+                  <th className="border border-slate-900 px-2.5 py-1">REALISASI</th>
                 </tr>
               </thead>
               <tbody>
-                {programMutuRows.slice(0, 7).map(([prog, real], idx) => (
+                {programMutuRows.slice(0, 6).map(([prog, real], idx) => (
                   <tr key={idx}>
-                    <td className="border border-slate-900 px-2 py-1.5 text-center align-top">
+                    <td className="border border-slate-900 px-2 py-1 text-center align-top">
                       {idx + 1}
                     </td>
-                    <td className="border border-slate-900 px-2.5 py-1.5 align-top font-semibold text-left">
+                    <td className="border border-slate-900 px-2.5 py-1 align-top font-semibold text-left">
                       {prog}
                     </td>
-                    <td className="border border-slate-900 px-2.5 py-1.5 align-top text-left">
+                    <td className="border border-slate-900 px-2.5 py-1 align-top text-left">
                       {real}
                     </td>
                   </tr>
@@ -1633,10 +1710,10 @@ export default function OfficialMutuReport({
               </tr>
             </thead>
             <tbody>
-              {programMutuRows.slice(7).map(([prog, real], idx) => (
-                <tr key={idx + 7}>
+              {programMutuRows.slice(6).map(([prog, real], idx) => (
+                <tr key={idx + 6}>
                   <td className="border border-slate-900 px-2 py-1.5 text-center align-top">
-                    {idx + 8}
+                    {idx + 7}
                   </td>
                   <td className="border border-slate-900 px-2.5 py-1.5 align-top font-semibold text-left">
                     {prog}
@@ -1759,75 +1836,75 @@ export default function OfficialMutuReport({
             <p className="text-[11.5pt] font-bold text-slate-900">
               {inm.tableNumber} {inm.code}: {inm.title}
             </p>
-            <table className="w-full border-collapse border border-slate-900 text-[10pt] leading-[1.35]">
+            <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass}`}>
               <tbody>
                 <tr>
-                  <td className="border border-slate-900 px-2 py-1 font-bold bg-slate-50 w-24">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold bg-slate-50 w-20`}>
                     Numerator
                   </td>
                   <td
                     colSpan={2 + period.monthCols.length}
-                    className="border border-slate-900 px-2 py-1 text-left"
+                    className={`border border-slate-900 ${monthlyCellPadClass} text-left`}
                   >
                     {inm.numeratorLabel}
                   </td>
                 </tr>
                 <tr>
-                  <td className="border border-slate-900 px-2 py-1 font-bold bg-slate-50">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold bg-slate-50`}>
                     Denumerator
                   </td>
                   <td
                     colSpan={2 + period.monthCols.length}
-                    className="border border-slate-900 px-2 py-1 text-left"
+                    className={`border border-slate-900 ${monthlyCellPadClass} text-left`}
                   >
                     {inm.denominatorLabel}
                   </td>
                 </tr>
                 <tr>
-                  <td className="border border-slate-900 px-2 py-1 font-bold bg-slate-50">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold bg-slate-50`}>
                     Target
                   </td>
                   <td
                     colSpan={2 + period.monthCols.length}
-                    className="border border-slate-900 px-2 py-1 font-bold text-left"
+                    className={`border border-slate-900 ${monthlyCellPadClass} font-bold text-left`}
                   >
                     {inm.targetText}
                   </td>
                 </tr>
                 <tr className="bg-slate-100 font-bold text-center">
-                  <td className="border border-slate-900 px-1.5 py-1" />
-                  <td className="border border-slate-900 px-1.5 py-1 w-14">Tahun</td>
-                  <td className="border border-slate-900 px-1.5 py-1 w-20">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`} />
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>Tahun</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.avgHeaderLabel}
                   </td>
                   {period.monthCols.map((mc) => (
-                    <td key={mc.monthIndex} className="border border-slate-900 px-1.5 py-1">
+                    <td key={mc.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {mc.short}
                     </td>
                   ))}
                 </tr>
                 <tr className="text-center">
-                  <td rowSpan={2} className="border border-slate-900 px-1.5 py-1 font-bold bg-slate-50">
+                  <td rowSpan={2} className={`border border-slate-900 ${monthlyCellPadClass} font-bold bg-slate-50`}>
                     Pencapaian
                   </td>
-                  <td className="border border-slate-900 px-1.5 py-1 font-semibold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-semibold`}>
                     {period.prevYear}
                   </td>
-                  <td className="border border-slate-900 px-1.5 py-1 font-semibold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-semibold`}>
                     {fmtPct(inm.prevYearAvg)}
                   </td>
                   {inm.prevYearValues.map((v, mIdx) => (
-                    <td key={mIdx} className="border border-slate-900 px-1.5 py-1">
+                    <td key={mIdx} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {v !== null ? fmtPct(v, "") : "-"}
                     </td>
                   ))}
                 </tr>
                 <tr className="text-center bg-emerald-50/35">
-                  <td className="border border-slate-900 px-1.5 py-1 font-bold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>
                     {period.currYear}
                   </td>
                   <td
-                    className={`border border-slate-900 px-1.5 py-1 font-bold ${
+                    className={`border border-slate-900 ${monthlyCellPadClass} font-bold ${
                       inm.isMet === true
                         ? "text-emerald-800"
                         : inm.isMet === false
@@ -1838,7 +1915,7 @@ export default function OfficialMutuReport({
                     {fmtPct(inm.currYearAvg)}
                   </td>
                   {inm.currYearValues.map((v, mIdx) => (
-                    <td key={mIdx} className="border border-slate-900 px-1.5 py-1 font-semibold">
+                    <td key={mIdx} className={`border border-slate-900 ${monthlyCellPadClass} font-semibold`}>
                       {v !== null ? fmtPct(v, "") : "-"}
                     </td>
                   ))}
@@ -1854,7 +1931,6 @@ export default function OfficialMutuReport({
               prevValues={inm.prevYearValues}
               currValues={inm.currYearValues}
               targetNum={inm.targetNum}
-              useBar={inm.key === "inm_13"}
             />
 
             <NarrativeEditorBlock
@@ -1900,27 +1976,27 @@ export default function OfficialMutuReport({
               </p>
             </div>
 
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center">
+            <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center`}>
               <thead>
                 <tr className="bg-slate-100 font-bold">
-                  <th className="border border-slate-900 px-2 py-1.5">Standar</th>
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>Standar</th>
                   {period.monthCols.map((m) => (
-                    <th key={m.monthIndex} className="border border-slate-900 px-2 py-1.5">
-                      {m.full}
+                    <th key={m.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
+                      {m.short}
                     </th>
                   ))}
-                  <th className="border border-slate-900 px-2 py-1.5">{period.avgHeaderLabel}</th>
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>{period.avgHeaderLabel}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className="border border-slate-900 px-2 py-1.5 font-bold">{imp.targetText}</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>{imp.targetText}</td>
                   {imp.monthlyValues.map((v, i) => (
-                    <td key={i} className="border border-slate-900 px-2 py-1.5">
+                    <td key={i} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {fmtPct(v)}
                     </td>
                   ))}
-                  <td className="border border-slate-900 px-2 py-1.5 font-bold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>
                     {fmtPct(imp.avgValue)}
                   </td>
                 </tr>
@@ -2075,29 +2151,29 @@ export default function OfficialMutuReport({
           <div>
             <p className="font-bold mb-1">1. Angka Kepatuhan Cuci Tangan (Standar ≥ 85%)</p>
             <p className="text-[11.5pt] font-bold mb-1">Tabel 5.17 Angka Kepatuhan Cuci Tangan</p>
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center mb-2">
+            <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center mb-2`}>
               <thead>
                 <tr className="bg-slate-100 font-bold">
-                  <th rowSpan={2} className="border border-slate-900 px-2.5 py-1 text-left">
+                  <th rowSpan={2} className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>
                     Uraian
                   </th>
                   <th
                     colSpan={2 + period.monthCols.length}
-                    className="border border-slate-900 px-2 py-1"
+                    className={`border border-slate-900 ${monthlyCellPadClass}`}
                   >
                     Realisasi (%)
                   </th>
-                  <th rowSpan={2} className="border border-slate-900 px-2 py-1">
+                  <th rowSpan={2} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.avgHeaderLabel}
                   </th>
                 </tr>
                 <tr className="bg-slate-100 font-bold">
-                  <th className="border border-slate-900 px-1.5 py-1">Standar</th>
-                  <th className="border border-slate-900 px-1.5 py-1">
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>Standar</th>
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.prevPeriodShortLabel}
                   </th>
                   {period.monthCols.map((m) => (
-                    <th key={m.monthIndex} className="border border-slate-900 px-1.5 py-1">
+                    <th key={m.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {m.short}
                     </th>
                   ))}
@@ -2105,34 +2181,34 @@ export default function OfficialMutuReport({
               </thead>
               <tbody>
                 <tr>
-                  <td className="border border-slate-900 px-2.5 py-1.5 text-left font-semibold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} text-left font-semibold`}>
                     Kepatuhan cuci tangan keseluruhan
                   </td>
-                  <td className="border border-slate-900 px-1.5 py-1.5">85%</td>
-                  <td className="border border-slate-900 px-1.5 py-1.5">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>85%</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {fmtPct(model.ppiData.hhPrevAvg)}
                   </td>
                   {model.ppiData.hhMonthly.map((v, i) => (
-                    <td key={i} className="border border-slate-900 px-1.5 py-1.5">
+                    <td key={i} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {fmtPct(v)}
                     </td>
                   ))}
-                  <td className="border border-slate-900 px-1.5 py-1.5 font-bold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>
                     {fmtPct(model.ppiData.hhCurrAvg)}
                   </td>
                 </tr>
                 <tr>
-                  <td className="border border-slate-900 px-2.5 py-1.5 text-left">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>
                     Kepatuhan cuci tangan Dokter / DPJP
                   </td>
-                  <td className="border border-slate-900 px-1.5 py-1.5">85%</td>
-                  <td className="border border-slate-900 px-1.5 py-1.5">-</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>85%</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>-</td>
                   {model.ppiData.hhDokterMonthly.map((v, i) => (
-                    <td key={i} className="border border-slate-900 px-1.5 py-1.5">
+                    <td key={i} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {fmtPct(v)}
                     </td>
                   ))}
-                  <td className="border border-slate-900 px-1.5 py-1.5 font-bold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>
                     {fmtPct(model.ppiData.hhDokterAvg)}
                   </td>
                 </tr>
@@ -2158,41 +2234,41 @@ export default function OfficialMutuReport({
             <p className="text-[11.5pt] font-bold mb-1">
               Tabel 5.18 Angka Kepatuhan Penggunaan Alat Pelindung Diri
             </p>
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center mb-2">
+            <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center mb-2`}>
               <thead>
                 <tr className="bg-slate-100 font-bold">
-                  <th className="border border-slate-900 px-2.5 py-1.5 text-left">
+                  <th className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>
                     Penggunaan APD
                   </th>
-                  <th className="border border-slate-900 px-1.5 py-1.5">Standar</th>
-                  <th className="border border-slate-900 px-1.5 py-1.5">
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>Standar</th>
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.prevPeriodShortLabel}
                   </th>
                   {period.monthCols.map((m) => (
-                    <th key={m.monthIndex} className="border border-slate-900 px-1.5 py-1.5">
+                    <th key={m.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {m.short}
                     </th>
                   ))}
-                  <th className="border border-slate-900 px-1.5 py-1.5">
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.avgHeaderLabel}
                   </th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className="border border-slate-900 px-2.5 py-1.5 text-left font-semibold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} text-left font-semibold`}>
                     Capaian
                   </td>
-                  <td className="border border-slate-900 px-1.5 py-1.5">100%</td>
-                  <td className="border border-slate-900 px-1.5 py-1.5">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>100%</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {fmtPct(model.ppiData.apdPrevAvg)}
                   </td>
                   {model.ppiData.apdMonthly.map((v, i) => (
-                    <td key={i} className="border border-slate-900 px-1.5 py-1.5">
+                    <td key={i} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {fmtPct(v)}
                     </td>
                   ))}
-                  <td className="border border-slate-900 px-1.5 py-1.5 font-bold">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>
                     {fmtPct(model.ppiData.apdCurrAvg)}
                   </td>
                 </tr>
@@ -2235,20 +2311,20 @@ export default function OfficialMutuReport({
               5. Angka HAIs (<em>Healthcare-Associated Infections</em>)
             </p>
             <p className="text-[11.5pt] font-bold mb-1">Tabel 5.19 Angka HAIs</p>
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center mb-3">
+            <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center mb-3`}>
               <thead>
                 <tr className="bg-slate-100 font-bold">
-                  <th className="border border-slate-900 px-2.5 py-1.5 text-left">Jenis HAIs</th>
-                  <th className="border border-slate-900 px-1.5 py-1.5">Standar</th>
-                  <th className="border border-slate-900 px-1.5 py-1.5">
+                  <th className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>Jenis HAIs</th>
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>Standar</th>
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.prevPeriodShortLabel}
                   </th>
                   {period.monthCols.map((m) => (
-                    <th key={m.monthIndex} className="border border-slate-900 px-1.5 py-1.5">
+                    <th key={m.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {m.short}
                     </th>
                   ))}
-                  <th className="border border-slate-900 px-1.5 py-1.5">
+                  <th className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {period.avgHeaderLabel}
                   </th>
                 </tr>
@@ -2256,17 +2332,17 @@ export default function OfficialMutuReport({
               <tbody>
                 {model.ppiData.haisRows.map((h) => (
                   <tr key={h.nama}>
-                    <td className="border border-slate-900 px-2.5 py-1.5 text-left font-semibold">
+                    <td className={`border border-slate-900 ${monthlyCellPadClass} text-left font-semibold`}>
                       {h.nama}
                     </td>
-                    <td className="border border-slate-900 px-1.5 py-1.5">{h.standar}</td>
-                    <td className="border border-slate-900 px-1.5 py-1.5">{h.prevVal}</td>
+                    <td className={`border border-slate-900 ${monthlyCellPadClass}`}>{h.standar}</td>
+                    <td className={`border border-slate-900 ${monthlyCellPadClass}`}>{h.prevVal}</td>
                     {h.monthly.map((mv, idx) => (
-                      <td key={idx} className="border border-slate-900 px-1.5 py-1.5">
+                      <td key={idx} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                         {mv}
                       </td>
                     ))}
-                    <td className="border border-slate-900 px-1.5 py-1.5 font-bold">{h.avg}</td>
+                    <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>{h.avg}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2444,7 +2520,7 @@ export default function OfficialMutuReport({
                         <SingleTargetLineChart
                           size="large"
                           title={item.title}
-                          labels={item.monthlyRows.map((r) => r.bulan.slice(0, 3).toUpperCase())}
+                          labels={period.monthCols.map((m) => m.short)}
                           values={item.monthlyRows.map((r) => r.capaianVal)}
                           targetNum={item.targetNum}
                         />
@@ -2698,13 +2774,13 @@ export default function OfficialMutuReport({
           <p className="text-center font-bold text-[12pt] uppercase">
             Tabel 5.24 Trend IKP UOBK RSUD Al-Mulk Periode {period.rangeLabel}
           </p>
-          <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center">
+          <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center`}>
             <thead>
               <tr className="bg-slate-100 font-bold">
-                <th className="border border-slate-900 px-2 py-1.5 w-10">NO</th>
-                <th className="border border-slate-900 px-3 py-1.5 text-left">JENIS IKP</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass} w-10`}>NO</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>JENIS IKP</th>
                 {model.ikp.monthlyTrend.map((m) => (
-                  <th key={m.monthUpper} className="border border-slate-900 px-2 py-1.5">
+                  <th key={m.monthUpper} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {m.monthUpper}
                   </th>
                 ))}
@@ -2713,23 +2789,23 @@ export default function OfficialMutuReport({
             <tbody>
               {(["knc", "ktc", "ktd", "kpc", "sentinel"] as const).map((field, idx) => (
                 <tr key={field}>
-                  <td className="border border-slate-900 px-2 py-1.5">{idx + 1}</td>
-                  <td className="border border-slate-900 px-3 py-1.5 text-left font-semibold uppercase">
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>{idx + 1}</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} text-left font-semibold uppercase`}>
                     {field}
                   </td>
                   {model.ikp.monthlyTrend.map((m) => (
-                    <td key={m.monthUpper} className="border border-slate-900 px-2 py-1.5">
+                    <td key={m.monthUpper} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {m[field]}
                     </td>
                   ))}
                 </tr>
               ))}
               <tr className="bg-slate-100 font-bold">
-                <td colSpan={2} className="border border-slate-900 px-3 py-1.5">
+                <td colSpan={2} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                   JUMLAH
                 </td>
                 {model.ikp.monthlyTrend.map((m) => (
-                  <td key={m.monthUpper} className="border border-slate-900 px-2 py-1.5">
+                  <td key={m.monthUpper} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                     {m.total}
                   </td>
                 ))}
@@ -2766,14 +2842,14 @@ export default function OfficialMutuReport({
           <p className="text-center font-bold text-[12pt] uppercase">
             Tabel 5.25 Penyebab IKP UOBK RSUD Al-Mulk Periode {period.rangeLabel}
           </p>
-          <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center">
+          <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center`}>
             <thead>
               <tr className="bg-slate-100 font-bold">
-                <th className="border border-slate-900 px-2 py-1.5 w-10">NO</th>
-                <th className="border border-slate-900 px-3 py-1.5 text-left">PENYEBAB</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass} w-10`}>NO</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>PENYEBAB</th>
                 {period.monthCols.map((m) => (
-                  <th key={m.monthIndex} className="border border-slate-900 px-2 py-1.5">
-                    {m.upper}
+                  <th key={m.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
+                    {m.short.toUpperCase()}
                   </th>
                 ))}
               </tr>
@@ -2781,10 +2857,10 @@ export default function OfficialMutuReport({
             <tbody>
               {model.ikp.causes.map((c) => (
                 <tr key={c.no}>
-                  <td className="border border-slate-900 px-2 py-1.5">{c.no}</td>
-                  <td className="border border-slate-900 px-3 py-1.5 text-left">{c.penyebab}</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass}`}>{c.no}</td>
+                  <td className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>{c.penyebab}</td>
                   {c.perMonth.map((v, i) => (
-                    <td key={i} className="border border-slate-900 px-2 py-1.5">
+                    <td key={i} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                       {v}
                     </td>
                   ))}
@@ -2796,7 +2872,7 @@ export default function OfficialMutuReport({
           <IkpGroupedBarChart
             title={`Klasifikasi Penyebab IKP Periode ${period.rangeLabel.toUpperCase()}`}
             categories={model.ikp.causes.map((c) => c.penyebab)}
-            monthNames={period.monthCols.map((m) => m.upper)}
+            monthNames={period.monthCols.map((m) => m.short.toUpperCase())}
             matrix={model.ikp.causes.map((c) => c.perMonth)}
           />
 
@@ -2824,17 +2900,17 @@ export default function OfficialMutuReport({
           <p className="text-center font-bold text-[12pt] uppercase">
             Tabel 5.26 Lokasi IKP UOBK RSUD Al-Mulk Periode {period.rangeLabel}
           </p>
-          <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35] text-center">
+          <table className={`w-full border-collapse border border-slate-900 ${monthlyTableTextClass} text-center`}>
             <thead>
               <tr className="bg-slate-100 font-bold">
-                <th className="border border-slate-900 px-2 py-1.5 w-10">NO</th>
-                <th className="border border-slate-900 px-3 py-1.5 text-left">LOKASI UNIT</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass} w-10`}>NO</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass} text-left`}>LOKASI UNIT</th>
                 {period.monthCols.map((m) => (
-                  <th key={m.monthIndex} className="border border-slate-900 px-2 py-1.5">
-                    {m.upper}
+                  <th key={m.monthIndex} className={`border border-slate-900 ${monthlyCellPadClass}`}>
+                    {m.short.toUpperCase()}
                   </th>
                 ))}
-                <th className="border border-slate-900 px-2 py-1.5 w-20">JUMLAH</th>
+                <th className={`border border-slate-900 ${monthlyCellPadClass}`}>JUMLAH</th>
               </tr>
             </thead>
             <tbody>
@@ -2851,24 +2927,24 @@ export default function OfficialMutuReport({
               ) : (
                 model.ikp.locations.map((loc) => (
                   <tr key={loc.no}>
-                    <td className="border border-slate-900 px-2 py-1.5">{loc.no}</td>
-                    <td className="border border-slate-900 px-3 py-1.5 text-left font-semibold">
+                    <td className={`border border-slate-900 ${monthlyCellPadClass}`}>{loc.no}</td>
+                    <td className={`border border-slate-900 ${monthlyCellPadClass} text-left font-semibold`}>
                       {loc.lokasi}
                     </td>
                     {loc.perMonth.map((v, i) => (
-                      <td key={i} className="border border-slate-900 px-2 py-1.5">
+                      <td key={i} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                         {v}
                       </td>
                     ))}
-                    <td className="border border-slate-900 px-2 py-1.5 font-bold">{loc.total}</td>
+                    <td className={`border border-slate-900 ${monthlyCellPadClass} font-bold`}>{loc.total}</td>
                   </tr>
                 ))
               )}
               <tr className="bg-slate-100 font-bold">
-                <td colSpan={2 + period.monthCols.length} className="border border-slate-900 px-3 py-1.5">
+                <td colSpan={2 + period.monthCols.length} className={`border border-slate-900 ${monthlyCellPadClass}`}>
                   TOTAL INSIDEN
                 </td>
-                <td className="border border-slate-900 px-2 py-1.5">{model.ikp.totals.total}</td>
+                <td className={`border border-slate-900 ${monthlyCellPadClass}`}>{model.ikp.totals.total}</td>
               </tr>
             </tbody>
           </table>
@@ -2877,7 +2953,7 @@ export default function OfficialMutuReport({
             <IkpGroupedBarChart
               title={`Distribusi Lokasi IKP Periode ${period.rangeLabel.toUpperCase()}`}
               categories={model.ikp.locations.map((l) => l.lokasi)}
-              monthNames={period.monthCols.map((m) => m.upper)}
+              monthNames={period.monthCols.map((m) => m.short.toUpperCase())}
               matrix={model.ikp.locations.map((l) => l.perMonth)}
             />
           )}
@@ -2966,71 +3042,283 @@ export default function OfficialMutuReport({
     });
 
     // -----------------------------------------------------------------------
-    // 6.0 Manajemen Risiko Rumah Sakit — 1 Dedicated Landscape F4 Page per Unit (chunked at 11 rows)
+    // 6.0 Manajemen Risiko Rumah Sakit — Dynamic Continuous Landscape F4 Packing
+    // Breaks to the next page when 1 row remains before the bottom margin (~638px of 668px body)
     // -----------------------------------------------------------------------
+    const estimateWrappedLineCount = (text: string, maxCharsPerLine: number): number => {
+      const clean = (text || "").trim();
+      if (!clean) return 1;
+      const words = clean.split(/\s+/);
+      let lines = 1;
+      let currentLen = 0;
+      for (const word of words) {
+        if (currentLen === 0) {
+          currentLen = word.length;
+          while (currentLen > maxCharsPerLine) {
+            lines += 1;
+            currentLen -= maxCharsPerLine;
+          }
+        } else if (currentLen + 1 + word.length <= maxCharsPerLine) {
+          currentLen += 1 + word.length;
+        } else {
+          lines += 1;
+          currentLen = word.length;
+          while (currentLen > maxCharsPerLine) {
+            lines += 1;
+            currentLen -= maxCharsPerLine;
+          }
+        }
+      }
+      return lines;
+    };
+
+    const estimateUnitRiskRowHeightPx = (r: (typeof model.riskGroups)[number]["rows"][number]): number => {
+      const lines = Math.max(
+        1,
+        estimateWrappedLineCount(r.risiko, 33),
+        estimateWrappedLineCount(r.penyebab, 37),
+        estimateWrappedLineCount(r.pengelolaan, 48),
+        estimateWrappedLineCount(r.pic, 16),
+      );
+      return lines * 13.35 + 7.2;
+    };
+
+    type RiskTableItem =
+      | {
+          kind: "unit-header";
+          unitIndex: number;
+          unitTitle: string;
+          isContinuation: boolean;
+        }
+      | {
+          kind: "data-row";
+          unitIndex: number;
+          unitTitle: string;
+          row: (typeof model.riskGroups)[number]["rows"][number];
+        };
+
+    interface PackedRiskPage {
+      topUnitIndex: number;
+      topUnitTitle: string;
+      topIsContinuation: boolean;
+      items: RiskTableItem[];
+    }
+
+    // Landscape F4 .official-f4-body usable height is ~668px; stop at ~638px (1 row before bottom margin)
+    const MAX_RISK_PAGE_HEIGHT_PX = 638;
+    const FIRST_PAGE_HEADING_HEIGHT_PX = 52;
+    const TOP_UNIT_BANNER_HEIGHT_PX = 28;
+    const RISK_TABLE_THEAD_HEIGHT_PX = 58;
+    const MID_UNIT_HEADER_ROW_HEIGHT_PX = 24;
+
+    const packedRiskPages: PackedRiskPage[] = [];
+    let currentPage: PackedRiskPage | null = null;
+    let currentHeightPx = 0;
+
+    const startNewRiskPage = (unitIndex: number, unitTitle: string, isContinuation: boolean) => {
+      const isVeryFirstRiskPage = packedRiskPages.length === 0 && currentPage === null;
+      currentPage = {
+        topUnitIndex: unitIndex,
+        topUnitTitle: unitTitle,
+        topIsContinuation: isContinuation,
+        items: [],
+      };
+      currentHeightPx =
+        (isVeryFirstRiskPage ? FIRST_PAGE_HEADING_HEIGHT_PX : 0) +
+        TOP_UNIT_BANNER_HEIGHT_PX +
+        RISK_TABLE_THEAD_HEIGHT_PX;
+    };
+
+    const flushCurrentRiskPage = () => {
+      if (currentPage && currentPage.items.length > 0) {
+        packedRiskPages.push(currentPage);
+      }
+      currentPage = null;
+      currentHeightPx = 0;
+    };
+
     model.riskGroups.forEach((grp, gIdx) => {
-      const rowChunks = chunkArray(grp.rows, 11);
-      rowChunks.forEach((chunk, cIdx) => {
-        pages.push({
-          id: `page-risk-${gIdx + 1}-${cIdx + 1}`,
-          anchors: gIdx === 0 && cIdx === 0 ? ["sec-bab-6-0"] : [],
-          group: "BAB_5_RISIKO",
-          orientation: "landscape",
-          content: (
-            <div className="space-y-1.5 text-[9pt] leading-[1.28]">
-              {gIdx === 0 && cIdx === 0 && (
-                <div className="mb-1">
-                  <h3 className="font-bold uppercase text-[11pt] border-b-2 border-slate-900 pb-0.5">
-                    6.0 Manajemen Risiko Rumah Sakit
-                  </h3>
-                  <p className="font-bold text-center text-[11px] uppercase mt-1">
-                    Daftar Risiko Rumah Sakit dan Rencana Penanganan RSUD Al-Mulk Kota Sukabumi
-                  </p>
-                </div>
-              )}
+      if (grp.rows.length === 0) return;
+      const rowHeights = grp.rows.map((r) => estimateUnitRiskRowHeightPx(r));
 
-              <p className="font-bold text-[10.5px] uppercase bg-slate-100 px-2.5 py-0.5 border-l-4 border-slate-900">
-                Unit ({gIdx + 1}/{model.riskGroups.length}): {grp.unitTitle}
-                {cIdx > 0 ? " (Lanjutan)" : ""}
-              </p>
+      if (!currentPage) {
+        startNewRiskPage(gIdx, grp.unitTitle, false);
+      } else {
+        // Count how many rows of this new unit can fit before the 1-row bottom margin threshold
+        let fittableRows = 0;
+        let projectedH = currentHeightPx + MID_UNIT_HEADER_ROW_HEIGHT_PX;
+        for (let i = 0; i < rowHeights.length; i++) {
+          if (projectedH + rowHeights[i] <= MAX_RISK_PAGE_HEIGHT_PX) {
+            projectedH += rowHeights[i];
+            fittableRows += 1;
+          } else {
+            break;
+          }
+        }
 
-              <table className="w-full border-collapse border border-slate-900 text-[8pt] leading-[1.25]">
-                <thead>
-                  <tr className="bg-slate-100 font-bold text-center">
-                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-7">
-                      NO
-                    </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[20%]">
-                      RISIKO YANG MUNGKIN TERJADI
-                    </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[20%]">
-                      PENYEBAB TERJADINYA
-                    </th>
-                    <th colSpan={3} className="border border-slate-900 px-1 py-0.5">
-                      IDENTIFIKASI
-                    </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-16">
-                      GRADING
-                    </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-11">
-                      RANK
-                    </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left">
-                      PENGELOLAAN RISIKO (Pencegahan - Mitigasi)
-                    </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 w-24">
-                      PIC
-                    </th>
-                  </tr>
-                  <tr className="bg-slate-100 font-bold text-center">
-                    <th className="border border-slate-900 px-1 py-0.5 w-7">S</th>
-                    <th className="border border-slate-900 px-1 py-0.5 w-7">P</th>
-                    <th className="border border-slate-900 px-1 py-0.5 w-9">SxP</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {chunk.map((r) => (
-                    <tr key={`${grp.unitTitle}-${r.no}-${r.risiko}`}>
+        const fitsEntireUnit = fittableRows === grp.rows.length;
+        const remainingAfterSplit = grp.rows.length - fittableRows;
+        const fitsProportionalSplit = fittableRows >= 5 && remainingAfterSplit >= 4;
+
+        // Move the new unit to the next page if starting it here would be "nanggung" (only 1-4 rows at bottom or 1-3 rows left over)
+        if (fitsEntireUnit || fitsProportionalSplit) {
+          currentPage.items.push({
+            kind: "unit-header",
+            unitIndex: gIdx,
+            unitTitle: grp.unitTitle,
+            isContinuation: false,
+          });
+          currentHeightPx += MID_UNIT_HEADER_ROW_HEIGHT_PX;
+        } else {
+          flushCurrentRiskPage();
+          startNewRiskPage(gIdx, grp.unitTitle, false);
+        }
+      }
+
+      grp.rows.forEach((r, rIdx) => {
+        const rowH = rowHeights[rIdx];
+        const hasDataRowsOnPage =
+          currentPage !== null && currentPage.items.some((it) => it.kind === "data-row");
+
+        // Also avoid leaving only 1-2 orphan continuation rows on the next page when a large unit splits
+        const remainingRowsInUnit = grp.rows.length - rIdx;
+        const remainingUnitHeight = rowHeights
+          .slice(rIdx)
+          .reduce((acc, h) => acc + h, 0);
+        const wouldLeaveOrphanTail =
+          remainingRowsInUnit === 3 &&
+          currentHeightPx + remainingUnitHeight > MAX_RISK_PAGE_HEIGHT_PX;
+
+        if (
+          hasDataRowsOnPage &&
+          (currentHeightPx + rowH > MAX_RISK_PAGE_HEIGHT_PX || wouldLeaveOrphanTail)
+        ) {
+          flushCurrentRiskPage();
+          startNewRiskPage(gIdx, grp.unitTitle, true);
+        }
+
+        currentPage!.items.push({
+          kind: "data-row",
+          unitIndex: gIdx,
+          unitTitle: grp.unitTitle,
+          row: r,
+        });
+        currentHeightPx += rowH;
+      });
+    });
+    flushCurrentRiskPage();
+
+    packedRiskPages.forEach((pPage, pIdx) => {
+      pages.push({
+        id: `page-risk-${pIdx + 1}`,
+        anchors: pIdx === 0 ? ["sec-bab-6-0"] : [],
+        group: "BAB_5_RISIKO",
+        orientation: "landscape",
+        content: (
+          <div className="space-y-1.5 text-[9pt] leading-[1.28]">
+            {pIdx === 0 && (
+              <div className="mb-1">
+                <h3 className="font-bold uppercase text-[11pt] border-b-2 border-slate-900 pb-0.5">
+                  6.0 Manajemen Risiko Rumah Sakit
+                </h3>
+                <p className="font-bold text-center text-[11px] uppercase mt-1">
+                  Daftar Risiko Rumah Sakit dan Rencana Penanganan RSUD Al-Mulk Kota Sukabumi
+                </p>
+              </div>
+            )}
+
+            <p className="font-bold text-[10.5px] uppercase bg-slate-100 px-2.5 py-0.5 border-l-4 border-slate-900">
+              Unit ({pPage.topUnitIndex + 1}/{model.riskGroups.length}): {pPage.topUnitTitle}
+              {pPage.topIsContinuation ? " (Lanjutan)" : ""}
+            </p>
+
+            <table className="w-full border-collapse border border-slate-900 text-[8pt] leading-[1.25]">
+              <thead>
+                <tr className="bg-white font-bold text-center">
+                  <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-7 align-middle">
+                    NO
+                  </th>
+                  <th
+                    rowSpan={2}
+                    className="border border-slate-900 px-1.5 py-1 text-center w-[20%] align-middle"
+                  >
+                    RISIKO YANG
+                    <br />
+                    MUNGKIN TERJADI
+                  </th>
+                  <th
+                    rowSpan={2}
+                    className="border border-slate-900 px-1.5 py-1 text-center w-[20%] align-middle"
+                  >
+                    PENYEBAB
+                    <br />
+                    TERJADINYA
+                  </th>
+                  <th colSpan={3} className="border border-slate-900 px-1 py-1 align-middle">
+                    IDENTIFIKASI RISIKO
+                  </th>
+                  <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-16 align-middle">
+                    GRADING
+                    <br />
+                    RISIKO
+                  </th>
+                  <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-16 align-middle">
+                    PERINGKAT
+                    <br />
+                    RISIKO
+                  </th>
+                  <th className="border border-slate-900 px-1.5 py-1 text-center align-middle">
+                    PENGELOLAAN
+                    <br />
+                    RISIKO
+                  </th>
+                  <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 w-24 align-middle">
+                    PIC
+                  </th>
+                </tr>
+                <tr className="bg-white font-bold text-center">
+                  <th className="border border-slate-900 px-1 py-0.5 w-11 align-middle">
+                    Severity
+                    <br />
+                    (S)
+                  </th>
+                  <th className="border border-slate-900 px-1 py-0.5 w-12 align-middle">
+                    Probability
+                    <br />
+                    (P)
+                  </th>
+                  <th className="border border-slate-900 px-1 py-0.5 w-11 align-middle">
+                    Risk
+                    <br />
+                    Score
+                    <br />
+                    (SXP)
+                  </th>
+                  <th className="border border-slate-900 px-1.5 py-0.5 text-center align-middle">
+                    Pencegahan - Mitigasi
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pPage.items.map((item, itemIdx) => {
+                  if (item.kind === "unit-header") {
+                    return (
+                      <tr
+                        key={`hdr-${item.unitIndex}-${itemIdx}`}
+                        className="bg-slate-100 font-bold text-[10.5px] uppercase"
+                      >
+                        <td colSpan={10} className="border border-slate-900 px-2.5 py-1 text-left">
+                          <span className="inline-block border-l-4 border-slate-900 pl-2">
+                            Unit ({item.unitIndex + 1}/{model.riskGroups.length}): {item.unitTitle}
+                            {item.isContinuation ? " (Lanjutan)" : ""}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const r = item.row;
+                  return (
+                    <tr key={`${item.unitTitle}-${r.no}-${r.risiko}-${itemIdx}`}>
                       <td className="border border-slate-900 px-1 py-[3px] text-center align-top">
                         {r.no}
                       </td>
@@ -3069,17 +3357,48 @@ export default function OfficialMutuReport({
                       </td>
                       <td className="border border-slate-900 px-1.5 py-[3px] align-top">{r.pic}</td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ),
-        });
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ),
       });
     });
 
-    // Prioritas Risiko Setiap Unit (2 Dedicated Landscape F4 Pages — 13 rows each)
-    const priorityChunks = chunkArray(model.priorityRisks, 13);
+    // Prioritas Risiko Setiap Unit — Dynamic Landscape F4 Packing up to 1 row before bottom margin
+    const estimatePriorityRowHeightPx = (pr: (typeof model.priorityRisks)[number]): number => {
+      const lines = Math.max(
+        1,
+        estimateWrappedLineCount(pr.pemilik, 26),
+        estimateWrappedLineCount(pr.prioritas, 35),
+        estimateWrappedLineCount(pr.penyebab, 35),
+        estimateWrappedLineCount(pr.pengendalian, 52),
+        estimateWrappedLineCount(pr.status, 28),
+        estimateWrappedLineCount(pr.pj, 25),
+      );
+      return lines * 13.35 + 7.2;
+    };
+
+    const priorityChunks: Array<typeof model.priorityRisks> = [];
+    let currPriorityChunk: typeof model.priorityRisks = [];
+    const PRIORITY_BASE_HEADER_PX = 30 + 24; // Title + table thead
+    let currPriorityHeightPx = PRIORITY_BASE_HEADER_PX;
+
+    model.priorityRisks.forEach((pr) => {
+      const rowH = estimatePriorityRowHeightPx(pr);
+      if (currPriorityChunk.length > 0 && currPriorityHeightPx + rowH > MAX_RISK_PAGE_HEIGHT_PX) {
+        priorityChunks.push(currPriorityChunk);
+        currPriorityChunk = [];
+        currPriorityHeightPx = PRIORITY_BASE_HEADER_PX;
+      }
+      currPriorityChunk.push(pr);
+      currPriorityHeightPx += rowH;
+    });
+    if (currPriorityChunk.length > 0) {
+      priorityChunks.push(currPriorityChunk);
+    }
+
     priorityChunks.forEach((pChunk, pIdx) => {
       pages.push({
         id: `page-risk-priority-${pIdx + 1}`,
@@ -3306,61 +3625,66 @@ export default function OfficialMutuReport({
             <li>Melaksanakan audit medik dan audit klinik secara komprehensif;</li>
             <li>Meningkatkan implementasi budaya keselamatan.</li>
           </ol>
+        </div>
+      ),
+    });
 
-          {/* Lembar Rekomendasi Pimpinan (Persis halaman penutup dokumen resmi) */}
-          <div className="pt-4 space-y-5">
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35]">
-              <thead>
-                <tr className="bg-slate-100 font-bold text-center">
-                  <th className="border border-slate-900 px-3 py-1.5 w-36">Tanggal</th>
-                  <th className="border border-slate-900 px-4 py-1.5">Rekomendasi</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-slate-900 px-3 py-14 align-top text-center text-slate-500">
-                    .... / .... / {period.currYear}
-                  </td>
-                  <td className="border border-slate-900 px-6 py-3 align-bottom">
-                    <div className="h-16" />
-                    <div className="text-right pr-2">
-                      <p className="font-bold">{signatures.direkturTitle}</p>
-                      <div className="h-14" />
-                      <p className="font-bold underline underline-offset-2">
-                        {signatures.direkturName}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+    // Dedicated Full-Page F4 Disposition Sheet 1: Rekomendasi Direktur UOBK RSUD AL-MULK
+    pages.push({
+      id: "page-bab6-rekomendasi-direktur",
+      group: "BAB_6",
+      content: (
+        <div className="w-full">
+          <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35]">
+            <thead>
+              <tr className="bg-white font-bold text-center">
+                <th className="border border-slate-900 px-3 py-1.5 w-[27%]">Tanggal</th>
+                <th className="border border-slate-900 px-4 py-1.5 w-[73%]">Rekomendasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="h-[248mm]">
+                <td className="border border-slate-900 px-3 py-4 align-top" />
+                <td className="border border-slate-900 px-6 pb-8 pt-4 align-bottom">
+                  <div className="ml-auto w-fit min-w-[250px] text-center text-[10.5pt] leading-[1.4] whitespace-nowrap">
+                    <p>{signatures.direkturTitle}</p>
+                    <div className="h-28" />
+                    <p>{signatures.direkturName}</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ),
+    });
 
-            <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35]">
-              <thead>
-                <tr className="bg-slate-100 font-bold text-center">
-                  <th className="border border-slate-900 px-3 py-1.5 w-36">Tanggal</th>
-                  <th className="border border-slate-900 px-4 py-1.5">Rekomendasi</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="border border-slate-900 px-3 py-14 align-top text-center text-slate-500">
-                    .... / .... / {period.currYear}
-                  </td>
-                  <td className="border border-slate-900 px-6 py-3 align-bottom">
-                    <div className="h-16" />
-                    <div className="text-right pr-2">
-                      <p className="font-bold">{signatures.dinkesTitle}</p>
-                      <div className="h-14" />
-                      <p className="font-bold underline underline-offset-2">
-                        {signatures.dinkesName}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+    // Dedicated Full-Page F4 Disposition Sheet 2: Rekomendasi Kepala Dinas Kesehatan
+    pages.push({
+      id: "page-bab6-rekomendasi-dinkes",
+      group: "BAB_6",
+      content: (
+        <div className="w-full">
+          <table className="w-full border-collapse border border-slate-900 text-[10.5pt] leading-[1.35]">
+            <thead>
+              <tr className="bg-white font-bold text-center">
+                <th className="border border-slate-900 px-3 py-1.5 w-[27%]">Tanggal</th>
+                <th className="border border-slate-900 px-4 py-1.5 w-[73%]">Rekomendasi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="h-[248mm]">
+                <td className="border border-slate-900 px-3 py-4 align-top" />
+                <td className="border border-slate-900 px-6 pb-8 pt-4 align-bottom">
+                  <div className="ml-auto w-fit min-w-[250px] text-center text-[10.5pt] leading-[1.4] whitespace-nowrap">
+                    <p>{signatures.dinkesTitle}</p>
+                    <div className="h-28" />
+                    <p>{signatures.dinkesName}</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       ),
     });
