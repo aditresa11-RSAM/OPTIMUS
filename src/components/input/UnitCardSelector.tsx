@@ -23,6 +23,7 @@ interface UnitCardSelectorProps {
   onAddRoom: () => void;
   onEditRoom: (e: React.MouseEvent, unit: Unit) => void;
   onDeleteRoom: (e: React.MouseEvent, unitId: string) => void;
+  canManageRooms?: boolean;
 }
 
 function UnitPopOutIcon({
@@ -93,6 +94,7 @@ export default function UnitCardSelector({
   onAddRoom,
   onEditRoom,
   onDeleteRoom,
+  canManageRooms = true,
 }: UnitCardSelectorProps) {
   const handleSelect = (unit: Unit) => {
     onSelectUnit(unit);
@@ -207,15 +209,18 @@ export default function UnitCardSelector({
             )}
           </div>
 
-          {/* Admin Add Room Trigger */}
-          <button
-            type="button"
-            onClick={onAddRoom}
-            className="h-10 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100/90 text-[#0d8c6d] border border-emerald-200/80 text-xs font-extrabold flex items-center justify-center transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            title="Tambah Ruangan"
-          >
-            <span>Tambah Unit</span>
-          </button>
+          {/* Admin Add Room Trigger (hidden for PIC Data Mutu) */}
+          {canManageRooms && (
+            <button
+              type="button"
+              data-testid="add-unit-btn"
+              onClick={onAddRoom}
+              className="h-10 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100/90 text-[#0d8c6d] border border-emerald-200/80 text-xs font-extrabold flex items-center justify-center transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              title="Tambah Ruangan"
+            >
+              <span>Tambah Unit</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -262,27 +267,31 @@ export default function UnitCardSelector({
                   fallbackBg={style.fallbackBg}
                 />
 
-                {/* Admin Edit/Delete sibling actions at top-left (never nested inside select button) */}
-                <div className="absolute top-[30px] sm:top-[34px] left-3 z-30 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
-                  <button
-                    type="button"
-                    onClick={(e) => onEditRoom(e, u)}
-                    className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-white/95 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    title={`Edit ${u.name}`}
-                    aria-label={`Edit unit ${u.name}`}
-                  >
-                    <Edit2 size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => onDeleteRoom(e, u.id)}
-                    className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-white/95 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-                    title={`Hapus ${u.name}`}
-                    aria-label={`Hapus unit ${u.name}`}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
+                {/* Admin Edit/Delete sibling actions at top-left (hidden for PIC Data Mutu) */}
+                {canManageRooms && (
+                  <div className="absolute top-[30px] sm:top-[34px] left-3 z-30 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
+                    <button
+                      type="button"
+                      data-testid="edit-unit-btn"
+                      onClick={(e) => onEditRoom(e, u)}
+                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-white/95 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      title={`Edit ${u.name}`}
+                      aria-label={`Edit unit ${u.name}`}
+                    >
+                      <Edit2 size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="delete-unit-btn"
+                      onClick={(e) => onDeleteRoom(e, u.id)}
+                      className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-white/95 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      title={`Hapus ${u.name}`}
+                      aria-label={`Hapus unit ${u.name}`}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                )}
 
                 {/* Native Button Card Body */}
                 <button

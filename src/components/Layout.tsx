@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Sidebar from "./Sidebar";
 import { useStore } from "@/store/useStore";
+import { useRoleStore } from "@/store/useRoleStore";
+import { isPublicRoute } from "@/lib/rolePermissions";
 import type { NextRouter } from "next/router";
 
 interface LayoutProps {
@@ -30,7 +32,8 @@ const ClockWidget = React.memo(function ClockWidget() {
       const ss = String(now.getSeconds()).padStart(2, "0");
       setTimeString(`${hh}:${mm}:${ss}`);
 
-      const dayKey = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+      const dayKey =
+        now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
       if (dayKey !== lastDayRef.current) {
         lastDayRef.current = dayKey;
         setDateString(now.toLocaleDateString("id-ID", DATE_FORMAT_OPTIONS));
@@ -45,15 +48,17 @@ const ClockWidget = React.memo(function ClockWidget() {
   if (!timeString) return null;
 
   return (
-    <div
-      className="flex items-center bg-white/85 border border-slate-200/70 rounded-full px-3.5 py-2 text-xs font-bold text-gray-700 shadow-[0_4px_16px_rgba(16,163,127,0.06)] select-none transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(16,163,127,0.10)] gap-2"
-    >
+    <div className="flex items-center bg-white/85 border border-slate-200/70 rounded-full px-3.5 py-2 text-xs font-bold text-gray-700 shadow-[0_4px_16px_rgba(16,163,127,0.06)] select-none transition-shadow duration-200 hover:shadow-[0_6px_20px_rgba(16,163,127,0.10)] gap-2">
       {dateString && (
         <span className="hidden sm:inline text-gray-600 text-[11px] md:text-xs font-semibold">
           {dateString}
         </span>
       )}
-      {dateString && <span className="hidden sm:inline text-emerald-400/80 font-semibold font-mono">•</span>}
+      {dateString && (
+        <span className="hidden sm:inline text-emerald-400/80 font-semibold font-mono">
+          •
+        </span>
+      )}
       <span className="font-mono tracking-tight text-emerald-600 text-xs md:text-sm font-black tabular-nums">
         {timeString}
       </span>
@@ -63,14 +68,39 @@ const ClockWidget = React.memo(function ClockWidget() {
 
 export default function Layout({ children, router }: LayoutProps) {
   const sidebarMinimized = useStore((state) => state.sidebarMinimized);
+  const isAuthenticated = useRoleStore((state) => state.isAuthenticated);
+  const hydrated = useRoleStore((state) => state.hydrated);
 
-  // Safely check router to avoid SSG not-mounted errors
-  const isWelcomePage = router?.pathname === "/";
+  const pathname = router?.pathname || "/";
+  const isFullscreenAuthOrWelcome = isPublicRoute(pathname);
 
-  if (isWelcomePage) {
+  useEffect(() => {
+    if (!router || !hydrated) return;
+    if (!isFullscreenAuthOrWelcome && !isAuthenticated) {
+      void router.replace("/login");
+    }
+  }, [router, hydrated, isFullscreenAuthOrWelcome, isAuthenticated]);
+
+  if (isFullscreenAuthOrWelcome) {
     return (
-      <div id="welcome-fullscreen-layout" className="min-h-screen bg-slate-950 text-white overflow-hidden">
+      <div
+        id="welcome-fullscreen-layout"
+        className="min-h-screen bg-slate-950 text-white overflow-x-hidden"
+      >
         {children}
+      </div>
+    );
+  }
+
+  if (!hydrated || !isAuthenticated) {
+    return (
+      <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center px-6">
+        <div className="text-center space-y-2">
+          <div className="h-8 w-8 mx-auto rounded-full border-2 border-emerald-400/30 border-t-emerald-400 animate-spin" />
+          <p className="text-xs font-semibold text-slate-300">
+            Mengarahkan ke halaman akses masuk...
+          </p>
+        </div>
       </div>
     );
   }

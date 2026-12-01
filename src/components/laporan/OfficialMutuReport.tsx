@@ -67,115 +67,144 @@ interface ReportPageDef {
   id: string;
   anchors?: string[];
   group: ReportChapterFilter;
+  orientation?: "portrait" | "landscape";
   content: React.ReactNode;
 }
 
 /**
- * Single physical F4 sheet (215mm x 330mm, 25mm margins on all four sides).
- * On screen: renders at exact 215mm x 330mm with 25mm internal padding.
- * In print: @page sets 215mm 330mm + 25mm margin, and CSS strips padding/shadow so margins never double.
+ * Single physical F4 sheet:
+ * - Portrait: 215mm x 330mm (25mm margins on all four sides)
+ * - Landscape: 330mm x 215mm (15mm top/bottom, 20mm left/right margins)
  */
 const F4Page: React.FC<{
   id: string;
   pageLabel?: string;
   isCover?: boolean;
+  orientation?: "portrait" | "landscape";
   children: React.ReactNode;
-}> = React.memo(({ id, pageLabel, isCover = false, children }) => (
-  <section
-    id={id}
-    data-page-label={pageLabel || "COVER"}
-    className={
-      isCover
-        ? "official-f4-page official-cover-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.12)] border border-slate-200/90 relative overflow-hidden"
-        : "official-f4-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.10)] border border-slate-200/90 relative flex flex-col justify-between"
-    }
-  >
-    {isCover ? (
-      children
-    ) : (
-      <>
-        <div
-          className="official-f4-body flex-1 outline-none cursor-text"
-          contentEditable
-          suppressContentEditableWarning
-          spellCheck={false}
-        >
-          {children}
-        </div>
-        {pageLabel && (
-          <footer className="official-f4-footer mt-5 pt-2 border-t border-slate-300/80 flex items-center justify-between text-[10px] text-slate-600 select-none">
-            <span>Laporan Terintegrasi PMKP — UOBK RSUD Al-Mulk Kota Sukabumi</span>
-            <span className="font-bold text-slate-900 tabular-nums text-[11px]">{pageLabel}</span>
-          </footer>
-        )}
-      </>
-    )}
-  </section>
-));
+}> = React.memo(({ id, pageLabel, isCover = false, orientation = "portrait", children }) => {
+  const isLandscape = orientation === "landscape";
+  return (
+    <section
+      id={id}
+      data-page-label={pageLabel || "COVER"}
+      data-orientation={orientation}
+      className={
+        isCover
+          ? "official-f4-page official-cover-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.12)] border border-slate-200/90 relative overflow-hidden"
+          : `official-f4-page ${isLandscape ? "official-f4-landscape" : ""} bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.10)] border border-slate-200/90 relative flex flex-col justify-between overflow-hidden`
+      }
+    >
+      {isCover ? (
+        children
+      ) : (
+        <>
+          <div
+            className="official-f4-body flex-1 min-h-0 overflow-hidden outline-none cursor-text"
+            contentEditable
+            suppressContentEditableWarning
+            spellCheck={false}
+          >
+            {children}
+          </div>
+          {pageLabel && (
+            <footer
+              className={`official-f4-footer shrink-0 ${
+                isLandscape ? "mt-2 pt-1.5" : "mt-3 pt-2"
+              } border-t border-slate-300/80 flex items-center justify-between text-[10px] text-slate-600 select-none`}
+            >
+              <span>Laporan Terintegrasi PMKP — UOBK RSUD Al-Mulk Kota Sukabumi</span>
+              <span className="font-bold text-slate-900 tabular-nums text-[11px]">{pageLabel}</span>
+            </footer>
+          )}
+        </>
+      )}
+    </section>
+  );
+});
 F4Page.displayName = "F4Page";
 
 const LazyF4Page: React.FC<{
   id: string;
   pageLabel?: string;
   pageIndex: number;
+  orientation?: "portrait" | "landscape";
   isHydrated: boolean;
   onHydrateAround: (index: number) => void;
   children: React.ReactNode;
-}> = React.memo(({ id, pageLabel, pageIndex, isHydrated, onHydrateAround, children }) => {
-  const placeholderRef = useRef<HTMLElement>(null);
+}> = React.memo(
+  ({
+    id,
+    pageLabel,
+    pageIndex,
+    orientation = "portrait",
+    isHydrated,
+    onHydrateAround,
+    children,
+  }) => {
+    const placeholderRef = useRef<HTMLElement>(null);
+    const isLandscape = orientation === "landscape";
 
-  useEffect(() => {
-    if (isHydrated) return;
-    const node = placeholderRef.current;
-    if (!node || typeof IntersectionObserver === "undefined") {
-      onHydrateAround(pageIndex);
-      return;
+    useEffect(() => {
+      if (isHydrated) return;
+      const node = placeholderRef.current;
+      if (!node || typeof IntersectionObserver === "undefined") {
+        onHydrateAround(pageIndex);
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            onHydrateAround(pageIndex);
+            observer.disconnect();
+          }
+        },
+        { rootMargin: "1600px 0px" },
+      );
+      observer.observe(node);
+      return () => observer.disconnect();
+    }, [isHydrated, onHydrateAround, pageIndex]);
+
+    if (isHydrated) {
+      return (
+        <F4Page id={id} pageLabel={pageLabel} orientation={orientation}>
+          {children}
+        </F4Page>
+      );
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          onHydrateAround(pageIndex);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "1600px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [isHydrated, onHydrateAround, pageIndex]);
 
-  if (isHydrated) {
     return (
-      <F4Page id={id} pageLabel={pageLabel}>
-        {children}
-      </F4Page>
+      <section
+        ref={placeholderRef}
+        id={id}
+        data-page-label={pageLabel || "PAGE"}
+        data-orientation={orientation}
+        data-lazy-placeholder="true"
+        className={`official-f4-page ${
+          isLandscape ? "official-f4-landscape" : ""
+        } bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.10)] border border-slate-200/90 relative flex flex-col justify-between overflow-hidden`}
+      >
+        <div className="flex-1 flex flex-col gap-4 opacity-50 pt-2">
+          <div className="h-5 w-2/5 bg-slate-200 rounded mx-auto" />
+          <div className="h-3 w-full bg-slate-100 rounded" />
+          <div className="h-3 w-11/12 bg-slate-100 rounded" />
+          <div className="h-3 w-10/12 bg-slate-100 rounded" />
+          <div className="h-32 w-full bg-slate-100 rounded-lg mt-2" />
+        </div>
+        {pageLabel && (
+          <footer
+            className={`official-f4-footer shrink-0 ${
+              isLandscape ? "mt-2 pt-1.5" : "mt-3 pt-2"
+            } border-t border-slate-300/80 flex items-center justify-between text-[10px] text-slate-600 select-none`}
+          >
+            <span>Laporan Terintegrasi PMKP — UOBK RSUD Al-Mulk Kota Sukabumi</span>
+            <span className="font-bold text-slate-900 tabular-nums text-[11px]">{pageLabel}</span>
+          </footer>
+        )}
+      </section>
     );
-  }
-
-  return (
-    <section
-      ref={placeholderRef}
-      id={id}
-      data-page-label={pageLabel || "PAGE"}
-      data-lazy-placeholder="true"
-      className="official-f4-page bg-white text-slate-900 shadow-[0_8px_28px_rgba(15,23,42,0.10)] border border-slate-200/90 relative flex flex-col justify-between"
-    >
-      <div className="flex-1 flex flex-col gap-4 opacity-50 pt-2">
-        <div className="h-5 w-2/5 bg-slate-200 rounded mx-auto" />
-        <div className="h-3 w-full bg-slate-100 rounded" />
-        <div className="h-3 w-11/12 bg-slate-100 rounded" />
-        <div className="h-3 w-10/12 bg-slate-100 rounded" />
-        <div className="h-44 w-full bg-slate-100 rounded-lg mt-2" />
-      </div>
-      {pageLabel && (
-        <footer className="official-f4-footer mt-5 pt-2 border-t border-slate-300/80 flex items-center justify-between text-[10px] text-slate-600 select-none">
-          <span>Laporan Terintegrasi PMKP — UOBK RSUD Al-Mulk Kota Sukabumi</span>
-          <span className="font-bold text-slate-900 tabular-nums text-[11px]">{pageLabel}</span>
-        </footer>
-      )}
-    </section>
-  );
-});
+  },
+);
 LazyF4Page.displayName = "LazyF4Page";
 
 const ChapterHeader: React.FC<{ bab: string; title?: string }> = ({ bab, title }) => (
@@ -2937,7 +2966,7 @@ export default function OfficialMutuReport({
     });
 
     // -----------------------------------------------------------------------
-    // 6.0 Manajemen Risiko Rumah Sakit — 1 Dedicated F4 Page per Unit (chunked at 11 rows)
+    // 6.0 Manajemen Risiko Rumah Sakit — 1 Dedicated Landscape F4 Page per Unit (chunked at 11 rows)
     // -----------------------------------------------------------------------
     model.riskGroups.forEach((grp, gIdx) => {
       const rowChunks = chunkArray(grp.rows, 11);
@@ -2946,98 +2975,99 @@ export default function OfficialMutuReport({
           id: `page-risk-${gIdx + 1}-${cIdx + 1}`,
           anchors: gIdx === 0 && cIdx === 0 ? ["sec-bab-6-0"] : [],
           group: "BAB_5_RISIKO",
+          orientation: "landscape",
           content: (
-            <div className="space-y-2.5 text-[10pt] leading-[1.4]">
+            <div className="space-y-1.5 text-[9pt] leading-[1.28]">
               {gIdx === 0 && cIdx === 0 && (
                 <div className="mb-1">
-                  <h3 className="font-bold uppercase text-[12pt] border-b-2 border-slate-900 pb-1">
+                  <h3 className="font-bold uppercase text-[11pt] border-b-2 border-slate-900 pb-0.5">
                     6.0 Manajemen Risiko Rumah Sakit
                   </h3>
-                  <p className="font-bold text-center text-[11.5px] uppercase mt-2">
+                  <p className="font-bold text-center text-[11px] uppercase mt-1">
                     Daftar Risiko Rumah Sakit dan Rencana Penanganan RSUD Al-Mulk Kota Sukabumi
                   </p>
                 </div>
               )}
 
-              <p className="font-bold text-[11px] uppercase bg-slate-100 px-2.5 py-1 border-l-4 border-slate-900">
+              <p className="font-bold text-[10.5px] uppercase bg-slate-100 px-2.5 py-0.5 border-l-4 border-slate-900">
                 Unit ({gIdx + 1}/{model.riskGroups.length}): {grp.unitTitle}
                 {cIdx > 0 ? " (Lanjutan)" : ""}
               </p>
 
-              <table className="w-full border-collapse border border-slate-900 text-[8.5pt] leading-[1.3]">
+              <table className="w-full border-collapse border border-slate-900 text-[8pt] leading-[1.25]">
                 <thead>
                   <tr className="bg-slate-100 font-bold text-center">
-                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-6">
+                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-7">
                       NO
                     </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[19%]">
+                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[20%]">
                       RISIKO YANG MUNGKIN TERJADI
                     </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[18%]">
+                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left w-[20%]">
                       PENYEBAB TERJADINYA
                     </th>
                     <th colSpan={3} className="border border-slate-900 px-1 py-0.5">
                       IDENTIFIKASI
                     </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-14">
+                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-16">
                       GRADING
                     </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-10">
+                    <th rowSpan={2} className="border border-slate-900 px-1 py-1 w-11">
                       RANK
                     </th>
                     <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 text-left">
                       PENGELOLAAN RISIKO (Pencegahan - Mitigasi)
                     </th>
-                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 w-20">
+                    <th rowSpan={2} className="border border-slate-900 px-1.5 py-1 w-24">
                       PIC
                     </th>
                   </tr>
                   <tr className="bg-slate-100 font-bold text-center">
-                    <th className="border border-slate-900 px-1 py-0.5 w-6">S</th>
-                    <th className="border border-slate-900 px-1 py-0.5 w-6">P</th>
-                    <th className="border border-slate-900 px-1 py-0.5 w-8">SxP</th>
+                    <th className="border border-slate-900 px-1 py-0.5 w-7">S</th>
+                    <th className="border border-slate-900 px-1 py-0.5 w-7">P</th>
+                    <th className="border border-slate-900 px-1 py-0.5 w-9">SxP</th>
                   </tr>
                 </thead>
                 <tbody>
                   {chunk.map((r) => (
                     <tr key={`${grp.unitTitle}-${r.no}-${r.risiko}`}>
-                      <td className="border border-slate-900 px-1 py-1 text-center align-top">
+                      <td className="border border-slate-900 px-1 py-[3px] text-center align-top">
                         {r.no}
                       </td>
-                      <td className="border border-slate-900 px-1.5 py-1 font-semibold align-top">
+                      <td className="border border-slate-900 px-1.5 py-[3px] font-semibold align-top">
                         {r.risiko}
                         {r.isLiveDb && (
-                          <span className="ml-1 inline-block px-1 bg-emerald-100 text-emerald-800 text-[8.5px] rounded font-sans print:hidden">
+                          <span className="ml-1 inline-block px-1 bg-emerald-100 text-emerald-800 text-[8px] rounded font-sans print:hidden">
                             Input Baru
                           </span>
                         )}
                       </td>
-                      <td className="border border-slate-900 px-1.5 py-1 align-top">
+                      <td className="border border-slate-900 px-1.5 py-[3px] align-top">
                         {r.penyebab}
                       </td>
-                      <td className="border border-slate-900 px-1 py-1 text-center align-top">
+                      <td className="border border-slate-900 px-1 py-[3px] text-center align-top">
                         {r.severity}
                       </td>
-                      <td className="border border-slate-900 px-1 py-1 text-center align-top">
+                      <td className="border border-slate-900 px-1 py-[3px] text-center align-top">
                         {r.probability}
                       </td>
-                      <td className="border border-slate-900 px-1 py-1 text-center font-bold align-top">
+                      <td className="border border-slate-900 px-1 py-[3px] text-center font-bold align-top">
                         {r.score}
                       </td>
                       <td
-                        className={`border border-slate-900 px-1 py-1 text-center align-middle ${gradingBgColor(
+                        className={`border border-slate-900 px-1 py-[3px] text-center align-middle ${gradingBgColor(
                           r.grading,
                         )}`}
                       >
                         {r.grading}
                       </td>
-                      <td className="border border-slate-900 px-1 py-1 text-center align-top">
+                      <td className="border border-slate-900 px-1 py-[3px] text-center align-top">
                         {r.peringkat}
                       </td>
-                      <td className="border border-slate-900 px-1.5 py-1 align-top">
+                      <td className="border border-slate-900 px-1.5 py-[3px] align-top">
                         {r.pengelolaan}
                       </td>
-                      <td className="border border-slate-900 px-1.5 py-1 align-top">{r.pic}</td>
+                      <td className="border border-slate-900 px-1.5 py-[3px] align-top">{r.pic}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -3048,39 +3078,40 @@ export default function OfficialMutuReport({
       });
     });
 
-    // Prioritas Risiko Setiap Unit (2 Dedicated F4 Pages — 13 rows each)
+    // Prioritas Risiko Setiap Unit (2 Dedicated Landscape F4 Pages — 13 rows each)
     const priorityChunks = chunkArray(model.priorityRisks, 13);
     priorityChunks.forEach((pChunk, pIdx) => {
       pages.push({
         id: `page-risk-priority-${pIdx + 1}`,
         anchors: pIdx === 0 ? ["sec-bab-6-0-prioritas"] : [],
         group: "BAB_5_RISIKO",
+        orientation: "landscape",
         content: (
-          <div className="space-y-2.5 text-[10pt] leading-[1.4]">
-            <p className="font-bold text-center text-[11.5px] uppercase border-b-2 border-slate-900 pb-1.5">
+          <div className="space-y-1.5 text-[9pt] leading-[1.28]">
+            <p className="font-bold text-center text-[11px] uppercase border-b-2 border-slate-900 pb-1">
               Prioritas Risiko Setiap Unit dan Pemantauan Pelaksanaan Rencana Penanganan RSUD
               Al-Mulk {pIdx > 0 ? "(Lanjutan)" : ""}
             </p>
-            <table className="w-full border-collapse border border-slate-900 text-[8.5pt] leading-[1.3]">
+            <table className="w-full border-collapse border border-slate-900 text-[8pt] leading-[1.25]">
               <thead>
                 <tr className="bg-slate-100 font-bold text-center">
-                  <th className="border border-slate-900 px-1 py-1.5 w-7">NO</th>
-                  <th className="border border-slate-900 px-1.5 py-1.5 text-left w-[15%]">
+                  <th className="border border-slate-900 px-1 py-1 w-7">NO</th>
+                  <th className="border border-slate-900 px-1.5 py-1 text-left w-[15%]">
                     PEMILIK RISIKO
                   </th>
-                  <th className="border border-slate-900 px-1.5 py-1.5 text-left w-[18%]">
+                  <th className="border border-slate-900 px-1.5 py-1 text-left w-[18%]">
                     PRIORITAS RISIKO
                   </th>
-                  <th className="border border-slate-900 px-1.5 py-1.5 text-left w-[18%]">
+                  <th className="border border-slate-900 px-1.5 py-1 text-left w-[18%]">
                     PENYEBAB TERJADINYA
                   </th>
-                  <th className="border border-slate-900 px-1.5 py-1.5 text-left">
+                  <th className="border border-slate-900 px-1.5 py-1 text-left">
                     AKSI / PENGENDALIAN
                   </th>
-                  <th className="border border-slate-900 px-1.5 py-1.5 w-[15%]">
+                  <th className="border border-slate-900 px-1.5 py-1 w-[15%]">
                     STATUS PELAKSANAAN
                   </th>
-                  <th className="border border-slate-900 px-1.5 py-1.5 w-[14%]">
+                  <th className="border border-slate-900 px-1.5 py-1 w-[14%]">
                     PENANGGUNG JAWAB
                   </th>
                 </tr>
@@ -3088,23 +3119,23 @@ export default function OfficialMutuReport({
               <tbody>
                 {pChunk.map((pr) => (
                   <tr key={pr.no}>
-                    <td className="border border-slate-900 px-1 py-1 text-center align-top">
+                    <td className="border border-slate-900 px-1 py-[3px] text-center align-top">
                       {pr.no}
                     </td>
-                    <td className="border border-slate-900 px-1.5 py-1 font-semibold align-top">
+                    <td className="border border-slate-900 px-1.5 py-[3px] font-semibold align-top">
                       {pr.pemilik}
                     </td>
-                    <td className="border border-slate-900 px-1.5 py-1 align-top">
+                    <td className="border border-slate-900 px-1.5 py-[3px] align-top">
                       {pr.prioritas}
                     </td>
-                    <td className="border border-slate-900 px-1.5 py-1 align-top">{pr.penyebab}</td>
-                    <td className="border border-slate-900 px-1.5 py-1 align-top">
+                    <td className="border border-slate-900 px-1.5 py-[3px] align-top">{pr.penyebab}</td>
+                    <td className="border border-slate-900 px-1.5 py-[3px] align-top">
                       {pr.pengendalian}
                     </td>
-                    <td className="border border-slate-900 px-1.5 py-1 text-center align-top">
+                    <td className="border border-slate-900 px-1.5 py-[3px] text-center align-top">
                       {pr.status}
                     </td>
-                    <td className="border border-slate-900 px-1.5 py-1 align-top">{pr.pj}</td>
+                    <td className="border border-slate-900 px-1.5 py-[3px] align-top">{pr.pj}</td>
                   </tr>
                 ))}
               </tbody>
@@ -3371,6 +3402,35 @@ export default function OfficialMutuReport({
     [bodyPages, chapterFilter],
   );
 
+  const { portraitBeforeRiskPages, landscapeRiskPages, portraitAfterRiskPages } = useMemo(() => {
+    const before: Array<{ page: ReportPageDef; pageNum: number; globalIdx: number }> = [];
+    const landscape: Array<{ page: ReportPageDef; pageNum: number; globalIdx: number }> = [];
+    const after: Array<{ page: ReportPageDef; pageNum: number; globalIdx: number }> = [];
+    let seenLandscape = false;
+
+    visibleBodyPages.forEach((item, idx) => {
+      if (item.page.orientation === "landscape") {
+        seenLandscape = true;
+        landscape.push({ ...item, globalIdx: idx });
+      } else if (!seenLandscape) {
+        before.push({ ...item, globalIdx: idx });
+      } else {
+        after.push({ ...item, globalIdx: idx });
+      }
+    });
+
+    return {
+      portraitBeforeRiskPages: before,
+      landscapeRiskPages: landscape,
+      portraitAfterRiskPages: after,
+    };
+  }, [visibleBodyPages]);
+
+  const subgridClass =
+    layoutMode === "double"
+      ? "official-pages-subgrid grid grid-cols-2 items-start gap-7 w-max mx-auto print:block print:w-full"
+      : "official-pages-subgrid flex flex-col items-center gap-7 w-max mx-auto print:block print:w-full";
+
   const visibleBodyCount = visibleBodyPages.length;
   const handleHydrateAround = useCallback(
     (anchorIndex: number) => {
@@ -3430,13 +3490,11 @@ export default function OfficialMutuReport({
           data-testid="official-pages-grid"
           data-layout-mode={layoutMode}
           data-zoom={zoom}
-          className={
-            layoutMode === "double"
-              ? "official-pages-grid grid grid-cols-2 items-start gap-7 w-max mx-auto print:block print:w-full"
-              : "official-pages-grid flex flex-col items-center gap-7 w-max mx-auto print:block print:w-full"
-          }
+          className="official-pages-grid flex flex-col items-center gap-7 w-max mx-auto print:block print:w-full"
           style={{ zoom: zoom / 100 }}
         >
+        {(showFront || portraitBeforeRiskPages.length > 0) && (
+          <div className={subgridClass}>
         {/* =================================================================
             FRONT MATTER (5 INDIVIDUAL F4 SHEETS: COVER, i, ii, iii, iv)
         ================================================================= */}
@@ -3480,12 +3538,8 @@ export default function OfficialMutuReport({
                     Dengan menyebut nama Allah yang Maha Pengasih lagi Maha Penyayang, penulis
                     panjatkan puji syukur atas kehadirat-Nya, yang telah melimpahkan rahmat,
                     hidayah, dan inayah-Nya kepada penulis, sehingga penulis dapat menyelesaikan
-                    penyusunan{" "}
-                    <strong>
-                      Laporan Peningkatan Mutu dan Keselamatan Pasien {period.shortPeriodTitle} di
-                      UOBK RSUD Al-Mulk Kota Sukabumi
-                    </strong>
-                    .
+                    penyusunan Laporan Peningkatan Mutu dan Keselamatan Pasien{" "}
+                    {period.shortPeriodTitle} di UOBK RSUD Al-Mulk Kota Sukabumi.
                   </p>
                   <p>
                     Laporan mutu UOBK RSUD Al-Mulk Kota Sukabumi ini dibuat dimaksudkan untuk
@@ -3493,7 +3547,7 @@ export default function OfficialMutuReport({
                     penyelenggaraan tata kelola mutu UOBK RSUD Al-Mulk Kota Sukabumi. Laporan ini
                     juga merupakan bentuk pertanggungjawaban Tim Mutu UOBK RSUD Al-Mulk mengenai
                     pelaksanaan tugas pokok dan fungsi serta kewenangan dalam bentuk program dan
-                    kegiatan dalam kurun waktu <strong>{period.rangeLabel}</strong>.
+                    kegiatan dalam kurun waktu {period.rangeLabel}.
                   </p>
                   <p>
                     Ucapan terima kasih kepada semua pihak yang tidak bisa disebutkan satu persatu
@@ -3527,7 +3581,7 @@ export default function OfficialMutuReport({
             <F4Page id="sec-daftar-isi" pageLabel="ii">
               <div>
                 <ChapterHeader bab="DAFTAR ISI" />
-                <div className="space-y-1 text-[11pt] leading-[1.42]">
+                <div className="space-y-[1.5px] text-[10.5pt] leading-[1.32]">
                   {[
                     { label: "KATA PENGANTAR", pg: "i", target: "sec-kata-pengantar", bold: true },
                     { label: "DAFTAR ISI", pg: "ii", target: "sec-daftar-isi", bold: true },
@@ -3574,7 +3628,7 @@ export default function OfficialMutuReport({
                       key={idx}
                       className={`flex items-baseline gap-1.5 ${
                         row.bold
-                          ? "font-bold pt-1 text-slate-900"
+                          ? "font-bold pt-0.5 text-slate-900"
                           : row.indent2
                             ? "pl-9 text-slate-700"
                             : "pl-4 text-slate-800"
@@ -3712,16 +3766,17 @@ export default function OfficialMutuReport({
         )}
 
         {/* =================================================================
-            ALL BODY PAGES (INDIVIDUAL F4 SHEETS: 1, 2, 3, ..., N)
+            PORTRAIT BODY PAGES BEFORE 6.0 MANAJEMEN RISIKO
         ================================================================= */}
-        {visibleBodyPages.map(({ page, pageNum }, idx) => (
+        {portraitBeforeRiskPages.map(({ page, pageNum, globalIdx }) => (
           <LazyF4Page
             key={page.id}
             id={page.id}
             pageLabel={String(pageNum)}
-            pageIndex={idx}
+            pageIndex={globalIdx}
+            orientation="portrait"
             isHydrated={shouldRenderReportPage({
-              index: idx,
+              index: globalIdx,
               eagerCount: INITIAL_EAGER_REPORT_PAGES,
               hydratedIndices,
               forceRenderAll,
@@ -3731,6 +3786,63 @@ export default function OfficialMutuReport({
             {page.content}
           </LazyF4Page>
         ))}
+          </div>
+        )}
+
+        {/* =================================================================
+            LANDSCAPE BODY PAGES (6.0 MANAJEMEN RISIKO UP TO BEFORE PENUTUP)
+        ================================================================= */}
+        {landscapeRiskPages.length > 0 && (
+          <div
+            className={`${subgridClass} official-landscape-subgrid`}
+            style={layoutMode === "double" ? { zoom: 215 / 330 } : undefined}
+          >
+            {landscapeRiskPages.map(({ page, pageNum, globalIdx }) => (
+              <LazyF4Page
+                key={page.id}
+                id={page.id}
+                pageLabel={String(pageNum)}
+                pageIndex={globalIdx}
+                orientation="landscape"
+                isHydrated={shouldRenderReportPage({
+                  index: globalIdx,
+                  eagerCount: INITIAL_EAGER_REPORT_PAGES,
+                  hydratedIndices,
+                  forceRenderAll,
+                })}
+                onHydrateAround={handleHydrateAround}
+              >
+                {page.content}
+              </LazyF4Page>
+            ))}
+          </div>
+        )}
+
+        {/* =================================================================
+            PORTRAIT BODY PAGES AFTER MANAJEMEN RISIKO (BAB VI PENUTUP)
+        ================================================================= */}
+        {portraitAfterRiskPages.length > 0 && (
+          <div className={subgridClass}>
+            {portraitAfterRiskPages.map(({ page, pageNum, globalIdx }) => (
+              <LazyF4Page
+                key={page.id}
+                id={page.id}
+                pageLabel={String(pageNum)}
+                pageIndex={globalIdx}
+                orientation="portrait"
+                isHydrated={shouldRenderReportPage({
+                  index: globalIdx,
+                  eagerCount: INITIAL_EAGER_REPORT_PAGES,
+                  hydratedIndices,
+                  forceRenderAll,
+                })}
+                onHydrateAround={handleHydrateAround}
+              >
+                {page.content}
+              </LazyF4Page>
+            ))}
+          </div>
+        )}
         </div>
       </div>
     </div>

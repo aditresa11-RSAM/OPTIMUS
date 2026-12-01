@@ -11,6 +11,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useStore, IndicatorProfile } from '@/store/useStore';
+import { useRoleStore } from '@/store/useRoleStore';
+import { getRolePermissions } from '@/lib/rolePermissions';
 import { supabase } from '@/lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import { MultiSelect } from '@/components/ui/MultiSelect';
@@ -228,7 +230,8 @@ const DetailRow = ({ label, value, id }: { label: string, value: React.ReactNode
 export default function ProfilIndikator() {
   const queryClient = useQueryClient();
   const { indicatorProfiles, setIndicatorProfiles, addIndicatorProfile, updateIndicatorProfile, deleteIndicatorProfile } = useStore();
-  const userRole = useStore((state) => state.userRole);
+  const currentRole = useRoleStore((state) => state.currentRole);
+  const { canManageProfiles } = getRolePermissions(currentRole);
   const hospitalLogo = useStore((state) => state.hospitalLogo);
 
   // UI Dialog/Overlay State
@@ -253,12 +256,6 @@ export default function ProfilIndikator() {
   const [copied, setCopied] = useState(false);
   const [draftRestoredMsg, setDraftRestoredMsg] = useState(false);
   const [draftSavedMsg, setDraftSavedMsg] = useState(false);
-
-  // Local state for role control (for UI testing)
-  const handleRoleToggle = (role: "Admin" | "User biasa") => {
-    useStore.setState({ userRole: role });
-    showToast(`Hak akses beralih ke: ${role}`, "info");
-  };
 
   // Helper clear/reset showToast
   const showToast = (message: string, type: "success" | "error" | "info" = "success") => {
@@ -554,6 +551,7 @@ export default function ProfilIndikator() {
   });
 
   const handleAdd = () => {
+    if (!canManageProfiles) return;
     setEditingId(null);
     setIsFormulaManual(false);
     reset({
@@ -588,6 +586,7 @@ export default function ProfilIndikator() {
   };
 
   const handleEdit = (profile: IndicatorProfile) => {
+    if (!canManageProfiles) return;
     setEditingId(profile.id);
     setIsFormulaManual(true); // default to true on edit so we keep manual formula modifications
     reset({
@@ -599,6 +598,7 @@ export default function ProfilIndikator() {
   };
 
   const confirmDelete = (id: string) => {
+    if (!canManageProfiles) return;
     setDeletingId(id);
     setDeleteStep('confirm');
     setDeletePassword('');
@@ -613,6 +613,7 @@ export default function ProfilIndikator() {
   };
 
   const handleDeleteExecute = () => {
+    if (!canManageProfiles) return;
     if (deletingId) {
       if (deletePassword !== '230489') {
         setDeleteError('Password salah.');
@@ -624,6 +625,7 @@ export default function ProfilIndikator() {
   };
 
   const onSubmit = (data: FormValues) => {
+    if (!canManageProfiles) return;
     const profileId = editingId || crypto.randomUUID();
     
     // Find existing profile to potentially preserve created_at
@@ -895,7 +897,7 @@ export default function ProfilIndikator() {
 
       {/* Main Panel Content with list view and creation state */}
       <AnimatePresence mode="wait">
-        {!showForm ? (
+        {!showForm || !canManageProfiles ? (
           <motion.div 
             key="list-view"
             initial={{ opacity: 0, y: 15 }}
@@ -952,9 +954,10 @@ export default function ProfilIndikator() {
                   )}
                 </div>
 
-                {userRole === "Admin" && (
+                {canManageProfiles && (
                   <button 
                     id="tambah-indikator-btn"
+                    data-testid="add-profile-btn"
                     onClick={handleAdd} 
                     className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition-all shadow-md shadow-emerald-600/10 w-full sm:w-auto justify-center cursor-pointer active:scale-98 shrink-0"
                   >
@@ -1049,30 +1052,36 @@ export default function ProfilIndikator() {
                               {/* View Action (Available for all) */}
                               <button 
                                 id={`lihat-${item.id}`}
+                                data-testid="view-profile-btn"
                                 onClick={() => setViewingProfile(item)}
                                 className="flex items-center justify-center p-2 h-9 w-9 border border-emerald-200 hover:bg-emerald-50 text-emerald-800 hover:text-emerald-950 rounded-xl transition-all cursor-pointer active:scale-95 duration-150 shrink-0 shadow-sm"
                                 title="Lihat Profil"
+                                aria-label={`Lihat Profil ${item.indicator_title}`}
                               >
                                 <Eye size={15} strokeWidth={2.5} className="shrink-0" />
                               </button>
                               
-                              {/* Admin Privileged Actions */}
-                              {userRole === "Admin" && (
+                              {/* Tim Mutu Privileged Actions */}
+                              {canManageProfiles && (
                                 <>
                                   <button 
                                     id={`edit-${item.id}`}
+                                    data-testid="edit-profile-btn"
                                     onClick={() => handleEdit(item)}
                                     className="flex items-center justify-center p-2 h-9 w-9 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-all shadow-md shadow-emerald-600/20 cursor-pointer active:scale-95 duration-150 shrink-0"
                                     title="Edit Profil"
+                                    aria-label={`Edit Profil ${item.indicator_title}`}
                                   >
                                     <Edit size={14} className="shrink-0" />
                                   </button>
                                   <button 
                                     id={`hapus-${item.id}`}
+                                    data-testid="delete-profile-btn"
                                     data-skip-global-delete-confirm="true"
                                     onClick={() => confirmDelete(item.id)}
                                     className="flex items-center justify-center p-2 h-9 w-9 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-xl transition-all cursor-pointer border border-transparent hover:border-rose-100 shrink-0 shadow-sm"
                                     title="Hapus Profil"
+                                    aria-label={`Hapus Profil ${item.indicator_title}`}
                                   >
                                     <Trash2 size={15} className="shrink-0" />
                                   </button>
@@ -1793,7 +1802,7 @@ export default function ProfilIndikator() {
 
       {/* CUSTOM RED DELETE CONFIRMATION MODAL */}
       <AnimatePresence>
-        {deletingId && (
+        {canManageProfiles && deletingId && (
           <div id="delete-overlay-backdrop" className="fixed inset-0 z-50 flex items-center justify-center p-4">
             
             {/* Backdrop cover */}

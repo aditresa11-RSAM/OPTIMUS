@@ -1,77 +1,125 @@
-import { create } from 'zustand';
+import { create } from "zustand";
+import {
+  type AppUserRole,
+  getRolePermissions,
+  normalizeAppRole,
+} from "@/lib/rolePermissions";
 
-export type UserRole = 'ADMIN_MUTU' | 'PETUGAS_UNIT' | 'TIM_SUPERVISI' | 'PIMPINAN';
+export type UserRole = AppUserRole;
 
 export interface RoleInfo {
-  id: UserRole;
+  id: AppUserRole;
   title: string;
   badge: string;
   color: string;
   description: string;
 }
 
-export const ROLES: Record<UserRole, RoleInfo> = {
-  ADMIN_MUTU: {
-    id: 'ADMIN_MUTU',
-    title: 'Admin Komite Mutu',
-    badge: 'Administrator',
-    color: 'bg-emerald-600 text-white',
-    description: 'Akses penuh ke seluruh modul, pengaturan sistem, validasi data, serta cadangan & pemulihan database.'
+export const ROLES: Record<AppUserRole, RoleInfo> = {
+  TIM_MUTU: {
+    id: "TIM_MUTU",
+    title: "Tim Mutu",
+    badge: "Tim Mutu RS",
+    color: "bg-emerald-600 text-white",
+    description:
+      "Akses penuh ke seluruh modul mutu, pengelolaan daftar unit/ruangan, dan menu Pengaturan sistem.",
   },
-  PETUGAS_UNIT: {
-    id: 'PETUGAS_UNIT',
-    title: 'Petugas / PIC Unit',
-    badge: 'Input Pelayanan',
-    color: 'bg-sky-600 text-white',
-    description: 'Akses input capaian indikator mutu dan pelaporan insiden keselamatan pasien di unit kerja terkait.'
+  PIC_DATA_MUTU: {
+    id: "PIC_DATA_MUTU",
+    title: "PIC Data Mutu",
+    badge: "PIC Data Mutu",
+    color: "bg-sky-600 text-white",
+    description:
+      "Akses langsung untuk penginputan indikator mutu unit dan pemantauan capaian. Menu Pengaturan dan kelola ruangan dibatasi khusus Tim Mutu.",
   },
-  TIM_SUPERVISI: {
-    id: 'TIM_SUPERVISI',
-    title: 'Tim Supervisi & Audit',
-    badge: 'Supervisi Klinis',
-    color: 'bg-amber-600 text-white',
-    description: 'Akses audit supervisi mutu, PPI, K3RS, serta kepatuhan asuhan keperawatan.'
-  },
-  PIMPINAN: {
-    id: 'PIMPINAN',
-    title: 'Direksi / Pimpinan',
-    badge: 'Executive View',
-    color: 'bg-purple-600 text-white',
-    description: 'Akses eksekutif untuk melihat rekapitulasi capaian mutu RSUD dan mengunduh laporan resmi.'
-  }
 };
 
 interface RoleState {
-  currentRole: UserRole;
+  currentRole: AppUserRole | null;
+  isAuthenticated: boolean;
+  sessionToken: string | null;
   userName: string;
+  hydrated: boolean;
   hydrateRole: () => void;
-  setRole: (role: UserRole) => void;
+  loginAsTimMutu: (token: string) => void;
+  loginAsPicDataMutu: (token?: string | null) => void;
+  setRole: (role: AppUserRole) => void;
   setUserName: (name: string) => void;
+  logout: () => void;
 }
 
 export const useRoleStore = create<RoleState>((set) => ({
-  currentRole: 'ADMIN_MUTU',
-  userName: 'Petugas RSUD Al-Mulk',
+  currentRole: null,
+  isAuthenticated: false,
+  sessionToken: null,
+  userName: "Belum Masuk",
+  hydrated: false,
+
   hydrateRole: () => {
-    if (typeof window !== 'undefined') {
-      const savedRole = localStorage.getItem('optimus_user_role') as UserRole | null;
-      const savedName = localStorage.getItem('optimus_user_name');
-      set({
-        currentRole: savedRole && savedRole in ROLES ? savedRole : 'ADMIN_MUTU',
-        userName: savedName || 'Petugas RSUD Al-Mulk',
-      });
+    // Keep tokens and authenticated state strictly in JS/React memory (never trust localStorage for auth)
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("optimus_user_role");
+      } catch {
+        // Ignore storage errors
+      }
     }
+    set({ hydrated: true });
   },
-  setRole: (role: UserRole) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('optimus_user_role', role);
-    }
-    set({ currentRole: role });
+
+  loginAsTimMutu: (token: string) => {
+    const perms = getRolePermissions("TIM_MUTU");
+    set({
+      currentRole: "TIM_MUTU",
+      isAuthenticated: true,
+      sessionToken: token,
+      userName: perms.displayName,
+      hydrated: true,
+    });
   },
+
+  loginAsPicDataMutu: (token?: string | null) => {
+    const perms = getRolePermissions("PIC_DATA_MUTU");
+    set({
+      currentRole: "PIC_DATA_MUTU",
+      isAuthenticated: true,
+      sessionToken: token || null,
+      userName: perms.displayName,
+      hydrated: true,
+    });
+  },
+
+  setRole: (role: AppUserRole) => {
+    const normalized = normalizeAppRole(role);
+    if (!normalized) return;
+    const perms = getRolePermissions(normalized);
+    set({
+      currentRole: normalized,
+      isAuthenticated: true,
+      userName: perms.displayName,
+      hydrated: true,
+    });
+  },
+
   setUserName: (name: string) => {
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('optimus_user_name', name);
-    }
     set({ userName: name });
-  }
+  },
+
+  logout: () => {
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem("welcome_seen");
+        localStorage.removeItem("optimus_user_role");
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    set({
+      currentRole: null,
+      isAuthenticated: false,
+      sessionToken: null,
+      userName: "Belum Masuk",
+      hydrated: true,
+    });
+  },
 }));

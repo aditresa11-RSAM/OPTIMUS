@@ -44,7 +44,7 @@ export default function WelcomePage() {
   const handleEnterDashboard = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     localStorage.setItem("welcome_seen", "true");
-    router.push("/dashboard");
+    router.push("/login");
   };
 
   // Sync real-time clock tickers

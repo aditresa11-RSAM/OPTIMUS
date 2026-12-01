@@ -596,11 +596,29 @@ html body .official-f4-page svg text {
 .official-f4-page {
   width: 215mm;
   min-width: 215mm;
+  max-width: 215mm;
+  height: 330mm;
   min-height: 330mm;
+  max-height: 330mm;
   padding: 25mm;
   box-sizing: border-box;
   font-size: 12pt;
   line-height: 1.5;
+  overflow: hidden;
+}
+
+.official-f4-page.official-f4-landscape {
+  width: 330mm;
+  min-width: 330mm;
+  max-width: 330mm;
+  height: 215mm;
+  min-height: 215mm;
+  max-height: 215mm;
+  padding: 15mm 20mm;
+  box-sizing: border-box;
+  font-size: 10pt;
+  line-height: 1.35;
+  overflow: hidden;
 }
 
 @media screen {
@@ -609,18 +627,32 @@ html body .official-f4-page svg text {
     contain-intrinsic-size: 215mm 330mm;
     contain: layout style paint;
   }
+
+  .official-f4-page.official-f4-landscape {
+    content-visibility: auto;
+    contain-intrinsic-size: 330mm 215mm;
+    contain: layout style paint;
+  }
 }
 
 .official-f4-body {
   font-size: 12pt;
   line-height: 1.5;
+  min-height: 0;
+}
+
+.official-f4-landscape .official-f4-body {
+  font-size: 10pt;
+  line-height: 1.35;
 }
 
 .official-cover-page {
   width: 215mm;
   min-width: 215mm;
+  max-width: 215mm;
   height: 330mm;
   min-height: 330mm;
+  max-height: 330mm;
   padding: 0;
   box-sizing: border-box;
 }
@@ -634,6 +666,11 @@ html body .official-f4-page svg text {
   @page coverF4 {
     size: 215mm 330mm;
     margin: 0;
+  }
+
+  @page f4Landscape {
+    size: 330mm 215mm;
+    margin: 15mm 20mm 15mm 20mm;
   }
 
   body:has(.official-mutu-book) aside,
@@ -662,7 +699,9 @@ html body .official-f4-page svg text {
     overflow: visible !important;
   }
 
-  .official-pages-grid {
+  .official-pages-grid,
+  .official-pages-subgrid,
+  .official-landscape-subgrid {
     display: block !important;
     width: 100% !important;
     zoom: 1 !important;
@@ -672,11 +711,14 @@ html body .official-f4-page svg text {
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
+    height: auto !important;
     min-height: 279mm !important;
+    max-height: none !important;
     padding: 0 !important;
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;
+    overflow: visible !important;
     content-visibility: visible !important;
     contain: none !important;
     page-break-after: always;
@@ -685,11 +727,17 @@ html body .official-f4-page svg text {
     print-color-adjust: exact;
   }
 
+  .official-f4-page.official-f4-landscape {
+    page: f4Landscape;
+    min-height: 183mm !important;
+  }
+
   .official-cover-page {
     page: coverF4;
     width: 215mm !important;
     height: 330mm !important;
     min-height: 330mm !important;
+    max-height: 330mm !important;
     padding: 0 !important;
     margin: 0 !important;
     overflow: hidden !important;

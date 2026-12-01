@@ -409,7 +409,15 @@ export default function Laporan() {
             mso-header-margin: 1.25cm;
             mso-footer-margin: 1.25cm;
           }
+          @page SectionLandscape {
+            size: 33.0cm 21.5cm;
+            mso-page-orientation: landscape;
+            margin: 1.5cm 2.0cm 1.5cm 2.0cm;
+            mso-header-margin: 1.0cm;
+            mso-footer-margin: 1.0cm;
+          }
           div.Section1 { page: Section1; }
+          section.official-f4-landscape { page: SectionLandscape; }
           body { font-family: Arial, sans-serif; font-size: 12pt; line-height: 1.5; color: #0f172a; }
           p, li { font-family: Arial, sans-serif; font-size: 12pt; line-height: 1.5; }
           table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-family: Arial, sans-serif; font-size: 10.5pt; line-height: 1.35; }

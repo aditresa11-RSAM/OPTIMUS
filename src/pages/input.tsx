@@ -82,6 +82,8 @@ import RadiologiAuditForm, {
   stripEmptyRadiologiRows,
 } from "@/components/input/RadiologiAuditForm";
 import UnitCardSelector from "@/components/input/UnitCardSelector";
+import { useRoleStore } from "@/store/useRoleStore";
+import { getRolePermissions } from "@/lib/rolePermissions";
 import { getUnitVisualConfig } from "@/components/input/unitVisuals";
 import PeriodCalendarPicker from "@/components/input/PeriodCalendarPicker";
 import type { SavedRoomEntryView } from "@/components/input/SavedRoomDataSection";
@@ -1056,6 +1058,8 @@ export default function InputData() {
     upsertDataMutu,
     deleteDataMutu,
   } = useStore();
+  const currentRole = useRoleStore((state) => state.currentRole);
+  const { canManageRooms } = getRolePermissions(currentRole);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
@@ -2196,8 +2200,9 @@ export default function InputData() {
     });
   }, [units, lokasiPickerSearch]);
 
-  // Interactive functions to manage units via modal (Admin)
+  // Interactive functions to manage units via modal (Admin / Tim Mutu only)
   const handleOpenAddRoom = () => {
+    if (!canManageRooms) return;
     setModalMode("add");
     setRoomNameInput("");
     setRoomCategoryInput("Rawat Inap");
@@ -2207,6 +2212,7 @@ export default function InputData() {
 
   const handleOpenEditRoom = (e: React.MouseEvent, u: Unit) => {
     e.stopPropagation();
+    if (!canManageRooms) return;
     setModalMode("edit");
     setModalUnitId(u.id);
     setRoomNameInput(u.name);
@@ -2216,6 +2222,7 @@ export default function InputData() {
   };
 
   const handleSaveRoom = async () => {
+    if (!canManageRooms) return;
     if (!roomNameInput.trim()) return;
 
     if (modalMode === "add") {
@@ -2268,6 +2275,7 @@ export default function InputData() {
 
   const handleDeleteRoom = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
+    if (!canManageRooms) return;
     deleteUnit(id);
     try {
       await supabase.from("units").delete().eq("id", id);
@@ -5339,6 +5347,7 @@ export default function InputData() {
               onAddRoom={handleOpenAddRoom}
               onEditRoom={handleOpenEditRoom}
               onDeleteRoom={handleDeleteRoom}
+              canManageRooms={canManageRooms}
             />
             <input type="hidden" {...register("unit")} />
             <input type="hidden" {...register("tanggal")} />
@@ -11971,7 +11980,7 @@ export default function InputData() {
       </div>
 
       {/* DYNAMIC ROOM/UNIT MANAGEMENT MODAL (ADMIN ONLY) */}
-      {showRoomModal && (
+      {canManageRooms && showRoomModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-4 animate-in fade-in duration-300">
           <div className="bg-white rounded-[28px] border border-gray-100 shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="bg-[#10a37f] p-5 flex items-center justify-between text-white">

@@ -1,5 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/router";
 import { useStore } from "@/store/useStore";
+import { useRoleStore } from "@/store/useRoleStore";
+import {
+  getRolePermissions,
+  SETTINGS_DENIED_MESSAGE,
+} from "@/lib/rolePermissions";
 import { supabase } from "@/lib/supabase";
 import { 
   Database as PhDatabase, 
@@ -14,10 +20,16 @@ import {
 } from "@phosphor-icons/react";
 import { 
   Upload, Check, AlertCircle, Building2, Trash2, Image as ImageIcon,
-  Download, Database, Server, Wifi, Copy, Shield, Users, RefreshCw
+  Download, Database, Server, Wifi, Copy, Shield, Users, RefreshCw,
+  ShieldAlert, KeyRound, ArrowLeft
 } from "lucide-react";
 
 export default function Pengaturan() {
+  const router = useRouter();
+  const currentRole = useRoleStore((state) => state.currentRole);
+  const logout = useRoleStore((state) => state.logout);
+  const { canAccessSettings } = getRolePermissions(currentRole);
+
   const hospitalLogo = useStore((state) => state.hospitalLogo);
   const setHospitalLogo = useStore((state) => state.setHospitalLogo);
 
@@ -72,11 +84,12 @@ export default function Pengaturan() {
   };
 
   useEffect(() => {
+    if (!canAccessSettings) return;
     const timer = window.setTimeout(() => {
       void fetchBackupStats();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [canAccessSettings]);
 
   const handleSyncGdriveNow = async () => {
     setIsSyncingGdrive(true);
@@ -169,6 +182,7 @@ export default function Pengaturan() {
 
   // Load current logo from store / localStorage
   useEffect(() => {
+    if (!canAccessSettings) return;
     const savedLogo = localStorage.getItem("hospital_logo");
     if (savedLogo) {
       setHospitalLogo(savedLogo);
@@ -221,7 +235,7 @@ export default function Pengaturan() {
       }
     };
     loadSettings();
-  }, [setHospitalLogo]);
+  }, [setHospitalLogo, canAccessSettings]);
 
   // Convert image file to Base64 (for local fallback storage)
   const fileToBase64 = (file: File): Promise<string> => {
@@ -409,6 +423,50 @@ export default function Pengaturan() {
     setSuccessMsg("Logo RS berhasil dihapus. Menggunakan ikon bawaan.");
     setErrorMsg("");
   };
+
+  if (!canAccessSettings) {
+    return (
+      <div
+        data-testid="pengaturan-access-denied"
+        className="min-h-[65vh] flex items-center justify-center px-4 py-12"
+      >
+        <div className="w-full max-w-lg rounded-3xl bg-white border border-slate-200/90 shadow-[0_12px_36px_rgba(15,23,42,0.08)] p-8 text-center space-y-5">
+          <div className="h-14 w-14 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+            <ShieldAlert className="h-7 w-7" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">
+              Akses Menu Pengaturan Dibatasi
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {SETTINGS_DENIED_MESSAGE}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => void router.push("/dashboard")}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Kembali ke Dashboard</span>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await router.push("/login?role=tim_mutu");
+                logout();
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#1F7A63] hover:bg-[#186350] text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <KeyRound className="h-4 w-4" />
+              <span>Masuk sebagai Tim Mutu</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 space-y-6 w-full max-w-full">
