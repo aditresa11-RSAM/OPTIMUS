@@ -26,6 +26,7 @@ import {
   CaretLeftMinimalIcon,
   CaretRightMinimalIcon,
 } from "./SidebarIcons";
+import MobileCurvedNav from "./MobileCurvedNav";
 
 const MENU_ITEMS = [
   { name: "Dashboard", path: "/dashboard", icon: DashboardMinimalIcon },
@@ -318,84 +319,16 @@ const Sidebar = React.memo(function Sidebar() {
         </div>
       </aside>
 
-      {/* Mobile Bottom Horizontal Slider Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#1F7A63] border-t border-[#165E4C]/70 shadow-[0_-10px_20px_rgba(0,0,0,0.14)] pb-safe transform-gpu [contain:layout_style_paint]">
-        <div className="flex items-center overflow-x-auto px-2 py-2 gap-1.5 scrollbar-hide snap-x overscroll-x-contain">
-          {MENU_ITEMS.map((item) => {
-            const isActive = currentPath === item.path;
-            const Icon = item.icon;
-            const isLockedSettings =
-              item.path === "/pengaturan" && !permissions.canAccessSettings;
-
-            if (isLockedSettings) {
-              return (
-                <button
-                  key={item.path}
-                  type="button"
-                  onClick={() => setShowSettingsDeniedModal(true)}
-                  className="group snap-center shrink-0 flex flex-col items-center justify-center min-w-[76px] px-2 py-2 rounded-xl text-white/80 hover:bg-white/10 border border-transparent transition-[background-color,color] duration-150 select-none cursor-pointer"
-                >
-                  <div className="relative flex items-center justify-center mb-1">
-                    <Icon className="h-5 w-5 text-white/85" />
-                    <Lock
-                      className="h-2.5 w-2.5 text-[#f3ed59] absolute -top-0.5 -right-2"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <span className="text-[10px] text-center leading-tight text-white/85 font-semibold">
-                    {item.name}
-                  </span>
-                </button>
-              );
-            }
-
-            return (
-              <Link
-                key={item.path}
-                href={item.path}
-                prefetch={false}
-                onTouchStart={() => handlePrefetch(item.path)}
-                className={`group snap-center shrink-0 flex flex-col items-center justify-center min-w-[76px] px-2 py-2 rounded-xl transition-[background-color,color] duration-150 select-none ${
-                  isActive
-                    ? "text-white bg-white/[0.15] font-bold shadow-[0_3px_8px_rgba(0,30,15,0.3),0_1px_2px_rgba(0,0,0,0.15)] border border-white/20"
-                    : "text-white hover:bg-white/10 hover:text-white border border-transparent"
-                }`}
-              >
-                <div className="flex items-center justify-center mb-1 transition-transform duration-150 group-hover:-translate-y-0.5">
-                  <Icon
-                    className={`h-5 w-5 text-white ${
-                      isActive
-                        ? "drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]"
-                        : ""
-                    }`}
-                  />
-                </div>
-                <span
-                  className={`text-[10px] text-center leading-tight text-white ${
-                    isActive ? "font-bold" : "font-semibold"
-                  }`}
-                >
-                  {item.name}
-                </span>
-              </Link>
-            );
-          })}
-
-          {/* Mobile Logout Button */}
-          <div className="snap-center shrink-0 flex items-center justify-center px-1.5 min-w-[90px]">
-            <div className="w-full">
-              <button
-                type="button"
-                onClick={handleLogoutToWelcome}
-                className="flex items-center justify-center gap-1.5 w-full py-1.5 px-3.5 bg-white/10 hover:bg-white/20 border border-white/10 text-white text-[11px] font-bold rounded-[14px] shadow-sm cursor-pointer whitespace-nowrap select-none transition-colors duration-150"
-              >
-                <SignOutMinimalIcon className="h-4 w-4 text-white" />
-                <span>Keluar</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
+      {/* Mobile / Portrait Floating Curved-Crest Bottom Navigation */}
+      <MobileCurvedNav
+        menuItems={MENU_ITEMS}
+        currentPath={currentPath}
+        canAccessSettings={permissions.canAccessSettings}
+        displayName={permissions.displayName}
+        onPrefetch={handlePrefetch}
+        onLockedSettingsClick={() => setShowSettingsDeniedModal(true)}
+        onLogout={() => void handleLogoutToWelcome()}
+      />
 
       {/* ACCESS DENIED MODAL FOR MENU PENGATURAN (PIC DATA MUTU) */}
       {showSettingsDeniedModal && (

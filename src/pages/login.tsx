@@ -233,7 +233,7 @@ export default function LoginPage() {
   return (
     <div
       id="login-fullscreen-canvas"
-      className="relative min-h-screen text-white flex flex-col justify-between overflow-x-hidden bg-slate-950 font-sans"
+      className="portrait-single-screen relative min-h-screen text-white flex flex-col justify-between overflow-x-hidden bg-slate-950 font-sans"
     >
       {/* LIVE WELCOME MEDIA BACKDROP + MEASURED CONTRAST SCRIM */}
       <div className="absolute inset-0 z-0 select-none overflow-hidden bg-slate-950">
@@ -290,10 +290,10 @@ export default function LoginPage() {
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: "easeOut" }}
-        className="relative z-10 w-full px-6 py-5 md:px-12 flex justify-between items-center gap-4"
+        className="relative z-10 shrink-0 w-full px-4 py-3 sm:px-6 sm:py-4 lg:px-12 lg:py-5 flex justify-between items-center gap-3 sm:gap-4"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-10 w-10 bg-white border border-emerald-500/15 rounded-xl flex items-center justify-center overflow-hidden shadow-lg p-0.5 shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="h-9 w-9 sm:h-10 sm:w-10 bg-white border border-emerald-500/15 rounded-xl flex items-center justify-center overflow-hidden shadow-lg p-0.5 shrink-0">
             {hospitalLogo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -302,14 +302,14 @@ export default function LoginPage() {
                 className="h-full w-full object-contain"
               />
             ) : (
-              <Hospital className="text-emerald-600 h-6 w-6" />
+              <Hospital className="text-emerald-600 h-5 w-5 sm:h-6 sm:w-6" />
             )}
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="font-extrabold text-sm tracking-tight text-white leading-tight truncate drop-shadow-sm">
+            <span className="font-extrabold text-[13px] sm:text-sm tracking-tight text-white leading-tight truncate drop-shadow-sm">
               UOBK RSUD AL-MULK
             </span>
-            <span className="text-[12px] font-bold leading-none mt-1 text-[#2dd96e] drop-shadow-sm">
+            <span className="text-[11px] sm:text-[12px] font-bold leading-none mt-1 text-[#2dd96e] drop-shadow-sm">
               Kota Sukabumi
             </span>
           </div>
@@ -352,25 +352,25 @@ export default function LoginPage() {
       </motion.header>
 
       {/* CENTER ROLE SELECTION CANVAS */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-6 py-6 md:py-10 flex flex-col items-center justify-center">
+      <main className="relative z-10 flex-1 min-h-0 w-full max-w-6xl mx-auto px-4 py-1 sm:px-6 sm:py-4 lg:py-10 flex flex-col items-center justify-center">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="w-full space-y-10 sm:space-y-12"
+          className="w-full space-y-3 sm:space-y-6 lg:space-y-12"
         >
           {/* Title Header */}
-          <div className="text-center space-y-2 max-w-2xl mx-auto">
-            <p className="text-xs font-semibold tracking-wide text-emerald-200/95">
+          <div className="text-center space-y-1 sm:space-y-2 max-w-2xl mx-auto">
+            <p className="text-[11px] sm:text-xs font-semibold tracking-wide text-emerald-200/95">
               Portal Akses Sistem Pelaporan Mutu · OPTIMUS
             </p>
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white text-balance drop-shadow-sm">
+            <h1 className="text-[24px] sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white text-balance drop-shadow-sm leading-tight">
               Pilih Akses Masuk
             </h1>
           </div>
 
           {/* 2 GLASSMORPHISM 3D POP-UP BANNER CARDS */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-9 items-stretch pt-6 sm:pt-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-9 items-stretch pt-2 sm:pt-4 lg:pt-8">
             {/* CARD 1: TIM MUTU (WITH PASSWORD ON CLICK) */}
             <div
               data-testid="login-card-tim-mutu"
@@ -390,11 +390,11 @@ export default function LoginPage() {
                   handleSelectTimMutuCard();
                 }
               }}
-              className="group relative pt-6 sm:pt-8 select-none flex flex-col justify-end"
+              className="group relative pt-4 sm:pt-6 lg:pt-8 select-none flex flex-col justify-end"
             >
               {/* Glass Card Main Surface (overflow-hidden clips internal glows while character breaks out on top) */}
               <div
-                className={`relative w-full min-h-[210px] sm:min-h-[224px] rounded-[30px] overflow-hidden backdrop-blur-2xl transition-all duration-300 flex items-center ${
+                className={`relative w-full min-h-[146px] sm:min-h-[184px] lg:min-h-[224px] rounded-[24px] sm:rounded-[30px] overflow-hidden backdrop-blur-2xl transition-all duration-300 flex items-center ${
                   selectedCard === "TIM_MUTU"
                     ? "bg-gradient-to-br from-emerald-500/28 via-white/[0.16] to-emerald-950/45 border border-emerald-300/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.55),0_24px_54px_rgba(4,47,36,0.65)]"
                     : "bg-gradient-to-br from-white/[0.17] via-white/[0.11] to-emerald-950/35 hover:from-emerald-500/24 hover:via-white/[0.16] hover:to-emerald-950/45 border border-white/30 hover:border-emerald-300/75 shadow-[inset_0_1px_1px_rgba(255,255,255,0.42),0_18px_44px_rgba(0,0,0,0.42)] cursor-pointer group-hover:-translate-y-1"
@@ -414,25 +414,25 @@ export default function LoginPage() {
 
                 {/* Ambient Radial Spotlight Behind Left 3D Character */}
                 <div
-                  className="absolute -left-8 -bottom-8 w-52 h-52 rounded-full bg-emerald-400/25 blur-2xl pointer-events-none transition-opacity duration-300 group-hover:opacity-100"
+                  className="absolute -left-8 -bottom-8 w-44 sm:w-52 h-44 sm:h-52 rounded-full bg-emerald-400/25 blur-2xl pointer-events-none transition-opacity duration-300 group-hover:opacity-100"
                   aria-hidden="true"
                 />
 
                 {/* Left Spacer for 3D Pop-Out Character */}
                 <div
-                  className="w-[162px] sm:w-[198px] md:w-[214px] shrink-0"
+                  className="w-[132px] sm:w-[176px] lg:w-[214px] shrink-0"
                   aria-hidden="true"
                 />
 
                 {/* Right Content Area: Strictly Title "Tim Mutu" + Password Box When Expanded */}
-                <div className="relative z-20 flex-1 pr-5 sm:pr-7 py-6 flex flex-col justify-center min-w-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-2xl sm:text-[28px] xl:text-[32px] font-black text-white tracking-tight leading-none whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
+                <div className="relative z-20 flex-1 pr-4 sm:pr-7 py-3.5 sm:py-5 lg:py-6 flex flex-col justify-center min-w-0">
+                  <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                    <h2 className="text-[20px] sm:text-[26px] xl:text-[32px] font-black text-white tracking-tight leading-none whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
                       Tim Mutu
                     </h2>
                     {selectedCard !== "TIM_MUTU" && (
-                      <span className="h-10 w-10 rounded-2xl bg-emerald-500/30 group-hover:bg-emerald-500 border border-emerald-300/50 flex items-center justify-center text-white shadow-lg transition-all duration-200 group-hover:translate-x-1 shrink-0">
-                        <ArrowRight className="h-5 w-5" />
+                      <span className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl sm:rounded-2xl bg-emerald-500/30 group-hover:bg-emerald-500 border border-emerald-300/50 flex items-center justify-center text-white shadow-lg transition-all duration-200 group-hover:translate-x-1 shrink-0">
+                        <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
                       </span>
                     )}
                   </div>
@@ -446,7 +446,7 @@ export default function LoginPage() {
                         exit={{ opacity: 0, y: -6 }}
                         transition={{ duration: 0.18, ease: "easeOut" }}
                         onSubmit={handleTimMutuSubmit}
-                        className="mt-4 space-y-2.5"
+                        className="mt-2.5 sm:mt-4 space-y-2 sm:space-y-2.5"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="relative">
@@ -463,7 +463,7 @@ export default function LoginPage() {
                             placeholder="Password..."
                             aria-label="Kata Sandi Tim Mutu"
                             autoComplete="current-password"
-                            className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-slate-950/65 border border-white/30 text-sm font-semibold text-white placeholder:text-slate-300/70 outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-400/35 transition-all"
+                            className="w-full h-9 sm:h-11 pl-3 pr-9 sm:pl-3.5 sm:pr-10 rounded-xl bg-slate-950/65 border border-white/30 text-xs sm:text-sm font-semibold text-white placeholder:text-slate-300/70 outline-none focus:border-emerald-300 focus:ring-2 focus:ring-emerald-400/35 transition-all"
                           />
                           <button
                             type="button"
@@ -473,12 +473,12 @@ export default function LoginPage() {
                                 ? "Sembunyikan kata sandi"
                                 : "Lihat kata sandi"
                             }
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                            className="absolute right-1.5 sm:right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                           >
                             {showPassword ? (
-                              <EyeOff className="h-4 w-4" />
+                              <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                             ) : (
-                              <Eye className="h-4 w-4" />
+                              <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                             )}
                           </button>
                         </div>
@@ -487,9 +487,9 @@ export default function LoginPage() {
                           <div
                             role="alert"
                             data-testid="tim-mutu-error-msg"
-                            className="flex items-start gap-2 rounded-xl bg-red-950/80 border border-red-400/55 px-3 py-2 text-xs font-semibold text-red-100"
+                            className="flex items-start gap-2 rounded-xl bg-red-950/80 border border-red-400/55 px-2.5 py-1.5 sm:px-3 sm:py-2 text-[11px] sm:text-xs font-semibold text-red-100"
                           >
-                            <AlertCircle className="h-4 w-4 text-red-300 shrink-0 mt-0.5" />
+                            <AlertCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-red-300 shrink-0 mt-0.5" />
                             <span>{errorMsg}</span>
                           </div>
                         )}
@@ -498,7 +498,7 @@ export default function LoginPage() {
                           type="submit"
                           data-testid="tim-mutu-submit-btn"
                           disabled={submittingRole !== null}
-                          className="w-full h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:opacity-60 border border-emerald-300/60 text-white text-xs sm:text-sm font-extrabold shadow-[0_8px_20px_rgba(16,185,129,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                          className="w-full h-9 sm:h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 disabled:opacity-60 border border-emerald-300/60 text-white text-xs sm:text-sm font-extrabold shadow-[0_8px_20px_rgba(16,185,129,0.45)] transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                         >
                           {submittingRole === "TIM_MUTU" ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -525,7 +525,7 @@ export default function LoginPage() {
               >
                 {/* Ground contact shadow */}
                 <div
-                  className="absolute bottom-1 left-1/2 -translate-x-1/2 w-28 sm:w-36 h-3 rounded-full bg-black/45 blur-md"
+                  className="absolute bottom-1 left-1/2 -translate-x-1/2 w-24 sm:w-32 lg:w-36 h-3 rounded-full bg-black/45 blur-md"
                   aria-hidden="true"
                 />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -534,7 +534,7 @@ export default function LoginPage() {
                   alt="Tim Mutu"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="relative z-10 h-[222px] sm:h-[252px] md:h-[266px] w-auto object-contain object-bottom origin-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)] select-none"
+                  className="relative z-10 h-[162px] sm:h-[214px] lg:h-[266px] w-auto object-contain object-bottom origin-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)] select-none"
                 />
               </div>
             </div>
@@ -551,10 +551,10 @@ export default function LoginPage() {
                   void handlePicDirectEnter();
                 }
               }}
-              className="group relative pt-6 sm:pt-8 select-none flex flex-col justify-end cursor-pointer focus-visible:outline-none"
+              className="group relative pt-4 sm:pt-6 lg:pt-8 select-none flex flex-col justify-end cursor-pointer focus-visible:outline-none"
             >
               {/* Glass Card Main Surface */}
-              <div className="relative w-full min-h-[210px] sm:min-h-[224px] rounded-[30px] overflow-hidden backdrop-blur-2xl bg-gradient-to-br from-white/[0.17] via-white/[0.11] to-sky-950/35 hover:from-sky-500/24 hover:via-white/[0.16] hover:to-sky-950/45 border border-white/30 hover:border-sky-300/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.42),0_18px_44px_rgba(0,0,0,0.42)] transition-all duration-300 flex items-center group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-sky-300">
+              <div className="relative w-full min-h-[146px] sm:min-h-[184px] lg:min-h-[224px] rounded-[24px] sm:rounded-[30px] overflow-hidden backdrop-blur-2xl bg-gradient-to-br from-white/[0.17] via-white/[0.11] to-sky-950/35 hover:from-sky-500/24 hover:via-white/[0.16] hover:to-sky-950/45 border border-white/30 hover:border-sky-300/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.42),0_18px_44px_rgba(0,0,0,0.42)] transition-all duration-300 flex items-center group-hover:-translate-y-1 group-focus-visible:ring-2 group-focus-visible:ring-sky-300">
                 {/* Top Specular Edge Highlight */}
                 <div
                   className="absolute top-0 left-8 right-8 h-[1.5px] bg-gradient-to-r from-transparent via-white/85 to-transparent pointer-events-none"
@@ -569,30 +569,30 @@ export default function LoginPage() {
 
                 {/* Ambient Radial Spotlight Behind Left 3D Character */}
                 <div
-                  className="absolute -left-8 -bottom-8 w-52 h-52 rounded-full bg-sky-400/25 blur-2xl pointer-events-none transition-opacity duration-300 group-hover:opacity-100"
+                  className="absolute -left-8 -bottom-8 w-44 sm:w-52 h-44 sm:h-52 rounded-full bg-sky-400/25 blur-2xl pointer-events-none transition-opacity duration-300 group-hover:opacity-100"
                   aria-hidden="true"
                 />
 
                 {/* Left Spacer for 3D Pop-Out Character */}
                 <div
-                  className="w-[162px] sm:w-[198px] md:w-[214px] shrink-0"
+                  className="w-[132px] sm:w-[176px] lg:w-[214px] shrink-0"
                   aria-hidden="true"
                 />
 
                 {/* Right Content Area: Strictly Title "PIC Data Mutu" */}
-                <div className="relative z-20 flex-1 pr-5 sm:pr-7 py-6 flex items-center justify-between gap-3 min-w-0">
-                  <h2 className="text-2xl sm:text-[28px] xl:text-[32px] font-black text-white tracking-tight leading-none whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
+                <div className="relative z-20 flex-1 pr-4 sm:pr-7 py-3.5 sm:py-5 lg:py-6 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+                  <h2 className="text-[20px] sm:text-[26px] xl:text-[32px] font-black text-white tracking-tight leading-none whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]">
                     PIC Data Mutu
                   </h2>
 
                   <span
                     data-testid="pic-mutu-enter-btn"
-                    className="h-10 w-10 rounded-2xl bg-sky-500/30 group-hover:bg-sky-500 border border-sky-300/50 flex items-center justify-center text-white shadow-lg transition-all duration-200 group-hover:translate-x-1 shrink-0"
+                    className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl sm:rounded-2xl bg-sky-500/30 group-hover:bg-sky-500 border border-sky-300/50 flex items-center justify-center text-white shadow-lg transition-all duration-200 group-hover:translate-x-1 shrink-0"
                   >
                     {submittingRole === "PIC_DATA_MUTU" ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
+                      <Loader2 className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
                     ) : (
-                      <ArrowRight className="h-5 w-5" />
+                      <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5" />
                     )}
                   </span>
                 </div>
@@ -602,7 +602,7 @@ export default function LoginPage() {
               <div className="absolute bottom-0 left-1.5 sm:left-3 z-30 pointer-events-none select-none transition-transform duration-300 ease-out group-hover:-translate-y-2 group-hover:scale-[1.04]">
                 {/* Ground contact shadow */}
                 <div
-                  className="absolute bottom-1 left-1/2 -translate-x-1/2 w-28 sm:w-36 h-3 rounded-full bg-black/45 blur-md"
+                  className="absolute bottom-1 left-1/2 -translate-x-1/2 w-24 sm:w-32 lg:w-36 h-3 rounded-full bg-black/45 blur-md"
                   aria-hidden="true"
                 />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -611,7 +611,7 @@ export default function LoginPage() {
                   alt="PIC Data Mutu"
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="relative z-10 h-[222px] sm:h-[252px] md:h-[266px] w-auto object-contain object-bottom origin-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)] select-none"
+                  className="relative z-10 h-[162px] sm:h-[214px] lg:h-[266px] w-auto object-contain object-bottom origin-bottom drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)] select-none"
                 />
               </div>
             </div>
@@ -620,17 +620,17 @@ export default function LoginPage() {
       </main>
 
       {/* BOTTOM FOOTER WITH OPTIMUS GLASS BADGE */}
-      <footer className="relative z-10 w-full px-6 md:px-12 pb-6 md:pb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <p className="text-xs text-slate-200/75 text-center sm:text-left">
+      <footer className="relative z-10 shrink-0 w-full px-4 sm:px-6 lg:px-12 pb-3 sm:pb-5 lg:pb-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
+        <p className="text-[11px] sm:text-xs text-slate-200/75 text-center sm:text-left leading-snug">
           UOBK RSUD Al-Mulk Kota Sukabumi · Sistem Pelaporan Mutu Terintegrasi
         </p>
 
-        <div className="relative overflow-hidden flex items-center bg-gradient-to-b from-white/25 via-white/15 to-white/10 backdrop-blur-xl border border-white/35 px-4 py-2 rounded-2xl shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.65),0_10px_28px_0_rgba(0,0,0,0.22)] select-none">
+        <div className="relative overflow-hidden flex items-center bg-gradient-to-b from-white/25 via-white/15 to-white/10 backdrop-blur-xl border border-white/35 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl sm:rounded-2xl shadow-[inset_0_1px_1px_0_rgba(255,255,255,0.65),0_10px_28px_0_rgba(0,0,0,0.22)] select-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/optimus_header_logo.png?v=3"
             alt="OPTIMUS - Optimalisasi Sistem Pelaporan Mutu Rumah Sakit"
-            className="h-8 sm:h-10 w-auto object-contain relative z-10"
+            className="h-7 sm:h-9 lg:h-10 w-auto object-contain relative z-10"
           />
         </div>
       </footer>

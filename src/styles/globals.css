@@ -26,6 +26,18 @@
   }
 }
 
+/* Zoom-compensated exact single full screen on mobile / portrait viewports (zero vertical scroll) */
+@media screen and (max-width: 1023px), screen and (orientation: portrait) {
+  .portrait-single-screen {
+    height: calc(100vh / 0.9) !important;
+    height: calc(100dvh / 0.9) !important;
+    min-height: 0 !important;
+    max-height: calc(100vh / 0.9) !important;
+    max-height: calc(100dvh / 0.9) !important;
+    overflow: hidden !important;
+  }
+}
+
 @media print {
   html {
     zoom: 1 !important;
@@ -231,18 +243,18 @@ td > input[type="date"] {
   background: #10a37f;
 }
 
-/* Smooth Hardware-Accelerated Floating Button (Zero Jitter) */
+/* Smooth Hardware-Accelerated Floating Button (Slow Gentle Up-Down Motion, Zero Jitter) */
 @keyframes smoothFloat {
   0%, 100% {
-    transform: translate3d(0, 0px, 0);
+    transform: translate3d(0, 5px, 0);
   }
   50% {
-    transform: translate3d(0, -9px, 0);
+    transform: translate3d(0, -10px, 0);
   }
 }
 
 .animate-smooth-float {
-  animation: smoothFloat 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation: smoothFloat 3.6s ease-in-out infinite;
   will-change: transform;
   transform: translate3d(0, 0, 0);
   backface-visibility: hidden;
