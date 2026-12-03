@@ -162,6 +162,16 @@ td > input[type="date"] {
   text-align-last: center;
 }
 
+.mutu-input-tables table td select.select-no-arrow,
+select.select-no-arrow {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none !important;
+  text-align: center;
+  text-align-last: center;
+}
+
 /* Exception: keep Patient Name column cell content left-aligned */
 .mutu-input-tables table td:has(input[placeholder*="Pasien" i]),
 .mutu-input-tables table td:has(input[placeholder="NO RM / Nama"]) {

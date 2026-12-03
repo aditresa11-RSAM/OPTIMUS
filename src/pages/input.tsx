@@ -34,7 +34,6 @@ import {
   IndicatorProfile,
   WaktuTungguData,
   IdentifikasiData,
-  MomentIdentifikasi,
   ClinicalPathwayData,
   VerifikasiTeleponData,
   YaTidakPasienData,
@@ -86,6 +85,7 @@ import { useRoleStore } from "@/store/useRoleStore";
 import { getRolePermissions } from "@/lib/rolePermissions";
 import { getUnitVisualConfig } from "@/components/input/unitVisuals";
 import PeriodCalendarPicker from "@/components/input/PeriodCalendarPicker";
+import TableCellSelect from "@/components/input/TableCellSelect";
 import type { SavedRoomEntryView } from "@/components/input/SavedRoomDataSection";
 import {
   stripIndicatorCountSuffix,
@@ -93,6 +93,17 @@ import {
   matchUnitAndMonth,
   countSavedDetailRows,
   splitChecklistIntoColumns,
+  normalizeStandardRoomName,
+  normalizeStandardLinenType,
+  formatIndonesianMonthYear,
+  summarizeSavedMonthsBadge,
+  IDENTIFIKASI_ELEMEN_LIST,
+  IdentifikasiElemenKey,
+  getDefaultIdentifikasiStaffForUnit,
+  getIdentifikasiElements,
+  isIdentifikasiRowObserved,
+  isIdentifikasiRowCompliant,
+  syncIdentifikasiRowElements,
 } from "@/components/input/inputPeriodUtils";
 import PrognasMutuForm, {
   PrognasIndicatorType,
@@ -983,67 +994,6 @@ const schema = z
     }
   });
 
-const momentHeaders = [
-  { code: "M1", title: "Gelang Identitas", label: "Sebelum pemasangan gelang identitas pasien" },
-  { code: "M2", title: "Pemberian Obat", label: "Sebelum pemberian obat" },
-  { code: "M3", title: "Darah/Produk", label: "Sebelum pemberian darah / produk darah" },
-  { code: "M4", title: "Tindakan Medis", label: "Sebelum tindakan" },
-  { code: "M5", title: "Cairan Infus", label: "Sebelum pemberian cairan intravena" },
-  { code: "M6", title: "Darah/Spesimen", label: "Sebelum pengambilan darah / spesimen" },
-  { code: "M7", title: "Pemberian Diet", label: "Sebelum pemberian diet" },
-  { code: "M8", title: "Prosedur Dx/Tx", label: "Sebelum melakukan prosedur diagnostik dan terapi" },
-  { code: "M9", title: "Periksa Pasien", label: "Sebelum pemeriksaan pasien" },
-];
-
-const TriStateSelector = ({
-  value,
-  onChange,
-}: {
-  value: string | null;
-  onChange: (val: string | null) => void;
-}) => {
-  return (
-    <div className="flex rounded-md overflow-hidden border border-slate-200 bg-white shadow-2xs h-[20px] w-full">
-      <button
-        type="button"
-        onClick={() => onChange(value === "Ya" ? null : "Ya")}
-        className={`flex-1 flex items-center justify-center font-black text-[8px] tracking-tighter transition-all ${
-          value === "Ya"
-            ? "bg-emerald-600 text-white"
-            : "text-slate-600 hover:bg-slate-55 bg-white"
-        }`}
-        title="Ya"
-      >
-        YA
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange(value === "Tidak" ? null : "Tidak")}
-        className={`flex-1 flex items-center justify-center font-black text-[8px] tracking-tighter border-x border-slate-150 transition-all ${
-          value === "Tidak"
-            ? "bg-rose-500 text-white"
-            : "text-slate-500 hover:bg-slate-55 bg-white"
-        }`}
-        title="Tidak"
-      >
-        TDK
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange(value === "N/A" ? null : "N/A")}
-        className={`flex-1 flex items-center justify-center font-black text-[8px] tracking-tighter transition-all ${
-          value === "N/A"
-            ? "bg-slate-400 text-white"
-            : "text-slate-500 hover:bg-slate-55 bg-white"
-        }`}
-        title="Not Applicable"
-      >
-        N/A
-      </button>
-    </div>
-  );
-};
-
 type FormValues = z.infer<typeof schema>;
 
 export default function InputData() {
@@ -1099,15 +1049,34 @@ export default function InputData() {
   const [roomStatusInput, setRoomStatusInput] = useState<"Aktif" | "Nonaktif">(
     "Aktif",
   );
-  // Delete confirmation modal state for Kepatuhan Identifikasi Pasien
-  const [deleteIdentifikasiId, setDeleteIdentifikasiId] = useState<string | null>(null);
-  // Pop-up modal state for Lokasi Identifikasi room selector in Kepatuhan Identifikasi Pasien
-  const [lokasiPickerRowId, setLokasiPickerRowId] = useState<string | null>(null);
-  const [lokasiPickerSearch, setLokasiPickerSearch] = useState<string>("");
 
   const unitDropdownRef = useRef<HTMLDivElement>(null);
   const checklistRef = useRef<HTMLDivElement>(null);
   const formSectionRef = useRef<HTMLDivElement>(null);
+
+  const standardRoomOptions = useMemo(() => {
+    return units
+      .filter((u) => u.status !== "Nonaktif")
+      .map((u) => u.name)
+      .filter(Boolean);
+  }, [units]);
+
+  const LINEN_TYPE_OPTIONS = [
+    "Seprai",
+    "Baju Operasi",
+    "Celana Operasi",
+    "Jubah Operasi",
+    "Sarung Bantal",
+    "Duk",
+    "Hijab",
+    "Selimut",
+    "Jas Lab",
+    "Topi Operasi",
+    "Stik Laken",
+    "Baju Pasien",
+    "Perlak",
+    "Handuk",
+  ];
 
   // Fetch existing saved inputs (including detail table rows in notes) so data stays visible and editable
   useEffect(() => {
@@ -1496,6 +1465,104 @@ export default function InputData() {
 
     return Array.from(byId.values()).reverse();
   }, [selectedUnit, watchTanggal, dataMutuList, dbSavedEntries, indicatorProfiles]);
+
+  // Map indicator_id -> distinct YYYY-MM months with saved data for the active unit
+  const unitIndicatorSavedMonthsMap = useMemo(() => {
+    const byInd = new Map<
+      string,
+      Map<string, { ym: string; sampleDate: string; label: string }>
+    >();
+    if (!selectedUnit) return new Map<string, Array<{ ym: string; sampleDate: string; label: string }>>();
+
+    const register = (
+      indId: string | null | undefined,
+      rawUnit: string | null | undefined,
+      rawDate: string | null | undefined,
+    ) => {
+      if (!indId) return;
+      const dateStr = String(rawDate || "");
+      const ym = dateStr.slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym)) return;
+      if (!matchUnitAndMonth(rawUnit || undefined, dateStr, selectedUnit.name, ym)) return;
+      let indMap = byInd.get(indId);
+      if (!indMap) {
+        indMap = new Map();
+        byInd.set(indId, indMap);
+      }
+      if (!indMap.has(ym)) {
+        indMap.set(ym, {
+          ym,
+          sampleDate: dateStr,
+          label: formatIndonesianMonthYear(dateStr),
+        });
+      }
+    };
+
+    dbSavedEntries.forEach((e) => register(e.indicator_id, e.unit_id, e.input_date));
+    dataMutuList.forEach((e) => register(e.indikator_id, e.unit, e.tanggal));
+
+    const result = new Map<string, Array<{ ym: string; sampleDate: string; label: string }>>();
+    byInd.forEach((mMap, indId) => {
+      result.set(
+        indId,
+        Array.from(mMap.values()).sort((a, b) => a.ym.localeCompare(b.ym)),
+      );
+    });
+    return result;
+  }, [selectedUnit, dbSavedEntries, dataMutuList]);
+
+  // Distinct YYYY-MM months that already have saved data for the active unit + indicator
+  const savedMonthsForActiveIndicator = useMemo(() => {
+    if (!watchIndikatorId) return [];
+    return unitIndicatorSavedMonthsMap.get(watchIndikatorId) || [];
+  }, [watchIndikatorId, unitIndicatorSavedMonthsMap]);
+
+  const renderSavedMonthsBar = (emptyPrompt: string) => {
+    if (savedMonthsForActiveIndicator.length === 0) return null;
+    const activeYm = (watchTanggal || getDefaultInputDate()).slice(0, 7);
+    const isActiveMonthSaved = savedMonthsForActiveIndicator.some(
+      (m) => m.ym === activeYm,
+    );
+
+    return (
+      <div
+        className={`px-5 md:px-6 py-2.5 border-b flex flex-wrap items-center gap-2 ${
+          isActiveMonthSaved
+            ? "bg-emerald-50/70 border-emerald-200/80"
+            : "bg-amber-50/80 border-amber-200/80"
+        }`}
+      >
+        <span
+          className={`text-[11px] font-extrabold ${
+            isActiveMonthSaved ? "text-emerald-900" : "text-amber-900"
+          }`}
+        >
+          {isActiveMonthSaved
+            ? `Bulan Data Tersimpan (${savedMonthsForActiveIndicator.length}):`
+            : `${emptyPrompt} Data tersimpan:`}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {savedMonthsForActiveIndicator.map((m) => {
+            const isCurrent = m.ym === activeYm;
+            return (
+              <button
+                key={m.ym}
+                type="button"
+                onClick={() => handleChangeReportingPeriod(m.sampleDate)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                  isCurrent
+                    ? "bg-emerald-600 text-white shadow-2xs"
+                    : "bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200/90"
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   const indicatorTitleLower = (selectedIndikatorProfile?.indicator_title || "").toLowerCase();
 
@@ -1888,18 +1955,9 @@ export default function InputData() {
       );
       den = jatuhGrid.length;
     } else if (isIdentifikasiPasien) {
-      let calcNum = 0;
-      let calcDen = 0;
-      identifikasiGrid.forEach((row) => {
-        Object.values(row.moments || {}).forEach((m) => {
-          if (m.aktif) {
-            calcDen++;
-            if (m.patuh) calcNum++;
-          }
-        });
-      });
-      num = calcNum;
-      den = calcDen;
+      const observedRows = identifikasiGrid.filter(isIdentifikasiRowObserved);
+      num = observedRows.filter(isIdentifikasiRowCompliant).length;
+      den = observedRows.length;
     } else if (isWaktuTunggu) {
       const filledWt = waktuTungguGrid.filter(isRajalRowFilled);
       num = filledWt.filter(isRajalRowCompliant).length;
@@ -2179,27 +2237,6 @@ export default function InputData() {
     });
   }, [units, unitSearch]);
 
-  // All active rooms from Menu Input Data for Lokasi Identifikasi pop-up modal
-  const lokasiIdentifikasiUnits = useMemo(() => {
-    const seen = new Set<string>();
-    return units.filter((u) => {
-      const normalized = (u.name || "").trim().toLowerCase();
-      if (!normalized || normalized === "ranap aisyah") return false;
-      if (u.status !== "Aktif") return false;
-      const uniqueKey = u.id || normalized;
-      if (seen.has(uniqueKey)) return false;
-      seen.add(uniqueKey);
-      if (lokasiPickerSearch.trim() !== "") {
-        const q = lokasiPickerSearch.trim().toLowerCase();
-        return (
-          normalized.includes(q) ||
-          (u.category || "").toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [units, lokasiPickerSearch]);
-
   // Interactive functions to manage units via modal (Admin / Tim Mutu only)
   const handleOpenAddRoom = () => {
     if (!canManageRooms) return;
@@ -2323,6 +2360,11 @@ export default function InputData() {
     petugas: "",
     lokasi: "",
     moments: {},
+    elemen_1: null,
+    elemen_2: null,
+    elemen_3: null,
+    elemen_4: null,
+    elemen_5: null,
   });
 
   const createEmptyClinicalPathwayRow = (): ClinicalPathwayData => ({
@@ -2595,6 +2637,7 @@ export default function InputData() {
     tanggal: getDefaultInputDate(),
     nama_ruangan: "",
     jenis_linen: "",
+    jumlah_linen: "",
     jam_permintaan: "",
     jam_dikirim: "",
     jam_diterima: "",
@@ -2662,18 +2705,17 @@ export default function InputData() {
   };
 
   const handleAddIdentifikasiRow = () => {
-    setIdentifikasiGrid([...identifikasiGrid, createEmptyIdentifikasiRow()]);
+    setIdentifikasiGrid([
+      ...identifikasiGrid,
+      {
+        ...createEmptyIdentifikasiRow(),
+        lokasi: selectedUnit?.name || "",
+      },
+    ]);
   };
 
   const handleRemoveIdentifikasiRow = (id: string) => {
-    setDeleteIdentifikasiId(id);
-  };
-
-  const handleConfirmRemoveIdentifikasi = () => {
-    if (deleteIdentifikasiId) {
-      setIdentifikasiGrid(identifikasiGrid.filter((r) => r.id !== deleteIdentifikasiId));
-      setDeleteIdentifikasiId(null);
-    }
+    setIdentifikasiGrid((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleUpdateIdentifikasi = (
@@ -2681,76 +2723,48 @@ export default function InputData() {
     field: keyof IdentifikasiData,
     value: any,
   ) => {
-    setIdentifikasiGrid(
-      identifikasiGrid.map((r) => {
+    setIdentifikasiGrid((prev) =>
+      prev.map((r) => {
         if (r.id !== id) return r;
-        return { ...r, [field]: value };
+        const updated = { ...r, [field]: value };
+        return field === "petugas" ? syncIdentifikasiRowElements(updated) : updated;
       }),
     );
   };
 
-  const handleUpdateIdentifikasiMoment = (
+  const handleToggleIdentifikasiElemen = (
     id: string,
-    momentIndex: string,
-    field: keyof MomentIdentifikasi,
-    value: any,
+    elemenKey: IdentifikasiElemenKey,
   ) => {
-    setIdentifikasiGrid(
-      identifikasiGrid.map((r) => {
+    setIdentifikasiGrid((prev) =>
+      prev.map((r) => {
         if (r.id !== id) return r;
-        const currentMoment = r.moments[momentIndex] || {
-          aktif: false,
-          petugas: "",
-          tanya_nama: null,
-          tanya_tgllahir: null,
-          cara_verbal: null,
-          cara_visual: null,
-          lokasi: "",
-          patuh: null,
+        const current = getIdentifikasiElements(r);
+        const nextVal = current[elemenKey] === true ? false : true;
+        const nextElems = {
+          elemen_1: current.elemen_1 === true,
+          elemen_2: current.elemen_2 === true,
+          elemen_3: current.elemen_3 === true,
+          elemen_4: current.elemen_4 === true,
+          elemen_5: current.elemen_5 === true,
+          [elemenKey]: nextVal,
         };
-        const updatedMoment = { ...currentMoment, [field]: value };
+        return syncIdentifikasiRowElements(r, nextElems);
+      }),
+    );
+  };
 
-        // Mark as active if it has some data
-        if (
-          updatedMoment.petugas !== "" ||
-          updatedMoment.tanya_nama !== null ||
-          updatedMoment.tanya_tgllahir !== null ||
-          updatedMoment.cara_verbal !== null ||
-          updatedMoment.cara_visual !== null ||
-          updatedMoment.lokasi !== ""
-        ) {
-          updatedMoment.aktif = true;
-        } else {
-          updatedMoment.aktif = false;
-        }
-
-        // Auto-calculate Patuh
-        if (
-          updatedMoment.tanya_nama !== null ||
-          updatedMoment.tanya_tgllahir !== null ||
-          updatedMoment.cara_verbal !== null ||
-          updatedMoment.cara_visual !== null
-        ) {
-          if (
-            updatedMoment.tanya_nama === "Ya" &&
-            updatedMoment.tanya_tgllahir === "Ya" &&
-            (updatedMoment.cara_verbal === "Ya" || updatedMoment.cara_visual === "Ya")
-          ) {
-            updatedMoment.patuh = true;
-          } else {
-            updatedMoment.patuh = false;
-          }
-        } else {
-          updatedMoment.patuh = null;
-        }
-
-        return {
-          ...r,
-          moments: {
-            ...r.moments,
-            [momentIndex]: updatedMoment,
-          },
-        };
+  const handleMarkAllIdentifikasiElemen = () => {
+    setIdentifikasiGrid((prev) =>
+      prev.map((r) => {
+        if (!String(r.petugas || "").trim()) return r;
+        return syncIdentifikasiRowElements(r, {
+          elemen_1: true,
+          elemen_2: true,
+          elemen_3: true,
+          elemen_4: true,
+          elemen_5: true,
+        });
       }),
     );
   };
@@ -3151,6 +3165,35 @@ export default function InputData() {
     );
   };
 
+  const handleUpdateKematianPopulasi = (value: number | "") => {
+    setKematianGrid((prev) => {
+      if (prev.length === 0) {
+        return [{ ...createEmptyKematianRow(), jumlah_populasi: value }];
+      }
+      return prev.map((r) => ({ ...r, jumlah_populasi: value }));
+    });
+  };
+
+  const handleMarkNihilKematian = () => {
+    const existingPop =
+      kematianGrid.find((r) => Number(r.jumlah_populasi) > 0)?.jumlah_populasi ||
+      "";
+    setKematianGrid([
+      {
+        ...createEmptyKematianRow(),
+        tanggal: getDefaultInputDate(),
+        nama_pasien: "Nihil",
+        no_rm: "-",
+        alamat: "-",
+        dx: "Tidak ada kasus kematian",
+        dpjp: "",
+        rujukan_status: "",
+        jumlah_kematian: 0,
+        jumlah_populasi: existingPop,
+      },
+    ]);
+  };
+
   // Pengkajian Nyeri ICU handlers
   const handleAddPengkajianNyeriRow = () =>
     setPengkajianNyeriGrid([...pengkajianNyeriGrid, createEmptyPengkajianNyeriRow()]);
@@ -3528,11 +3571,10 @@ export default function InputData() {
               updated.jam_permintaan,
               updated.jam_diberikan,
             );
-            if (updated.sesuai_standar === null) {
-              updated.sesuai_standar = true;
-            }
+            updated.sesuai_standar = updated.selisih_menit <= 60;
           } else {
             updated.selisih_menit = 0;
+            updated.sesuai_standar = null;
           }
         }
         return updated;
@@ -3640,7 +3682,33 @@ export default function InputData() {
     setJatuhGrid(
       titleLow.includes("upaya pencegahan risiko") ? [withDate(createEmptyJatuhRow())] : [],
     );
-    setIdentifikasiGrid([withDate(createEmptyIdentifikasiRow())]);
+    const isIdentProfile =
+      profile.id === "3" ||
+      profile.id === "fcd1ccca-aaf7-4e09-b951-92bcd1e28b07" ||
+      titleLow.includes("identifikasi pasien");
+    if (isIdentProfile) {
+      const defaultStaff = getDefaultIdentifikasiStaffForUnit(selectedUnit?.name);
+      if (defaultStaff.length > 0) {
+        setIdentifikasiGrid(
+          defaultStaff.map((staffName) =>
+            withDate({
+              ...createEmptyIdentifikasiRow(),
+              petugas: staffName,
+              lokasi: selectedUnit?.name || "",
+            }),
+          ),
+        );
+      } else {
+        setIdentifikasiGrid([
+          withDate({
+            ...createEmptyIdentifikasiRow(),
+            lokasi: selectedUnit?.name || "",
+          }),
+        ]);
+      }
+    } else {
+      setIdentifikasiGrid([]);
+    }
     const isRajalWt =
       profile.id === "8310950c-90e9-4361-965b-46a47a70c8fd" ||
       profile.id === "11110002-4a02-4000-9000-000000000002" ||
@@ -3871,7 +3939,13 @@ export default function InputData() {
 
     if (Array.isArray(n.visite_details) && n.visite_details.length > 0) setVisiteGrid(n.visite_details);
     if (Array.isArray(n.jatuh_details) && n.jatuh_details.length > 0) setJatuhGrid(n.jatuh_details);
-    if (Array.isArray(n.identifikasi_details) && n.identifikasi_details.length > 0) setIdentifikasiGrid(n.identifikasi_details);
+    if (Array.isArray(n.identifikasi_details) && n.identifikasi_details.length > 0) {
+      setIdentifikasiGrid(
+        n.identifikasi_details.map((row: IdentifikasiData) =>
+          syncIdentifikasiRowElements(row),
+        ),
+      );
+    }
     if (Array.isArray(n.waktu_tunggu_details) && n.waktu_tunggu_details.length > 0) {
       setWaktuTungguGrid(n.waktu_tunggu_details);
       const firstPoli = n.waktu_tunggu_details[0]?.poli;
@@ -3904,20 +3978,96 @@ export default function InputData() {
     if (Array.isArray(n.komplikasi_persalinan_details) && n.komplikasi_persalinan_details.length > 0) setKomplikasiGrid(n.komplikasi_persalinan_details);
     if (Array.isArray(n.hasil_kritis_lab_details) && n.hasil_kritis_lab_details.length > 0) setHasilKritisLabGrid(n.hasil_kritis_lab_details);
     if (Array.isArray(n.sampel_lab_pelabelan_details) && n.sampel_lab_pelabelan_details.length > 0) {
-      setSampelLabGrid(n.sampel_lab_pelabelan_details);
+      setSampelLabGrid(
+        n.sampel_lab_pelabelan_details.map((row: SampelLabPelabelanData) => ({
+          ...row,
+          unit_pengirim: normalizeStandardRoomName(row.unit_pengirim, standardRoomOptions),
+        })),
+      );
       const firstDen = Number(n.sampel_lab_pelabelan_details[0]?.jumlah_sampel_diterima);
       setSampelLabTotalDenom(firstDen > 0 ? firstDen : entry.denominator > 0 ? entry.denominator : "");
     }
     if (Array.isArray(n.kunjungan_keluarga_details) && n.kunjungan_keluarga_details.length > 0) {
-      setKunjunganGrid(n.kunjungan_keluarga_details);
+      setKunjunganGrid(
+        n.kunjungan_keluarga_details.map((row: KunjunganKeluargaData) => ({
+          ...row,
+          ruangan:
+            row.ruangan === "Seluruh Ruang Rawat Inap"
+              ? row.ruangan
+              : normalizeStandardRoomName(row.ruangan, standardRoomOptions),
+        })),
+      );
       const firstDen = Number(n.kunjungan_keluarga_details[0]?.total_kunjungan_keluarga);
       setKunjunganTotalDenom(firstDen > 0 ? firstDen : entry.denominator > 0 ? entry.denominator : "");
     }
-    if (Array.isArray(n.sarana_sanitasi_details) && n.sarana_sanitasi_details.length > 0) setSanitasiGrid(n.sarana_sanitasi_details);
-    if (Array.isArray(n.pengangkutan_limbah_details) && n.pengangkutan_limbah_details.length > 0) setLimbahGrid(n.pengangkutan_limbah_details);
-    if (Array.isArray(n.penyediaan_alat_steril_details) && n.penyediaan_alat_steril_details.length > 0) setAlatSterilGrid(n.penyediaan_alat_steril_details);
-    if (Array.isArray(n.penyediaan_linen_details) && n.penyediaan_linen_details.length > 0) setLinenGrid(n.penyediaan_linen_details);
-    if (Array.isArray(n.ketersediaan_air_details) && n.ketersediaan_air_details.length > 0) setAirBersihGrid(n.ketersediaan_air_details);
+    if (Array.isArray(n.sarana_sanitasi_details) && n.sarana_sanitasi_details.length > 0) {
+      setSanitasiGrid(
+        n.sarana_sanitasi_details.map((row: SaranaSanitasiData) => ({
+          ...row,
+          unit: normalizeStandardRoomName(row.unit, standardRoomOptions),
+        })),
+      );
+    }
+    if (Array.isArray(n.pengangkutan_limbah_details) && n.pengangkutan_limbah_details.length > 0) {
+      setLimbahGrid(
+        n.pengangkutan_limbah_details.map((row: PengangkutanLimbahData) => ({
+          ...row,
+          unit: normalizeStandardRoomName(row.unit, standardRoomOptions),
+        })),
+      );
+    }
+    if (Array.isArray(n.penyediaan_alat_steril_details) && n.penyediaan_alat_steril_details.length > 0) {
+      setAlatSterilGrid(
+        n.penyediaan_alat_steril_details.map((row: PenyediaanAlatSterilData) => {
+          const rawKet = String(row.keterangan || "").trim();
+          const legacyExcelDurMatch = rawKet.match(/^Waktu Excel:\s*(\d+)/i);
+          return {
+            ...row,
+            nama_ruangan: normalizeStandardRoomName(row.nama_ruangan, standardRoomOptions),
+            selisih_menit:
+              Number(row.selisih_menit) ||
+              (legacyExcelDurMatch ? Number(legacyExcelDurMatch[1]) : 0),
+            keterangan: legacyExcelDurMatch ? "" : rawKet,
+          };
+        }),
+      );
+    }
+    if (Array.isArray(n.penyediaan_linen_details) && n.penyediaan_linen_details.length > 0) {
+      setLinenGrid(
+        n.penyediaan_linen_details.map((row: PenyediaanLinenData) => {
+          const rawKet = String(row.keterangan || "").trim();
+          const legacyJmlMatch = rawKet.match(/^Jml:\s*(\d+)/i);
+          const hasJumlah =
+            row.jumlah_linen !== undefined &&
+            row.jumlah_linen !== null &&
+            String(row.jumlah_linen).trim() !== "";
+          return {
+            ...row,
+            nama_ruangan: normalizeStandardRoomName(row.nama_ruangan, standardRoomOptions),
+            jenis_linen: normalizeStandardLinenType(row.jenis_linen),
+            jumlah_linen: hasJumlah
+              ? row.jumlah_linen
+              : legacyJmlMatch
+                ? Number(legacyJmlMatch[1])
+                : "",
+            keterangan: legacyJmlMatch
+              ? rawKet.replace(/^Jml:\s*\d+\s*/i, "").trim()
+              : rawKet,
+          };
+        }),
+      );
+    }
+    if (Array.isArray(n.ketersediaan_air_details) && n.ketersediaan_air_details.length > 0) {
+      setAirBersihGrid(
+        n.ketersediaan_air_details.map((row: KetersediaanAirData) => ({
+          ...row,
+          unit:
+            row.unit === "Seluruh Titik Kritis RS"
+              ? row.unit
+              : normalizeStandardRoomName(row.unit, standardRoomOptions),
+        })),
+      );
+    }
     if (Array.isArray(n.clinical_pathway_details) && n.clinical_pathway_details.length > 0) setClinicalPathwayGrid(n.clinical_pathway_details);
     if (Array.isArray(n.verifikasi_telepon_details) && n.verifikasi_telepon_details.length > 0) setVerifikasiTeleponGrid(n.verifikasi_telepon_details);
     if (Array.isArray(n.ya_tidak_details) && n.ya_tidak_details.length > 0) setYaTidakGrid(n.ya_tidak_details);
@@ -4085,38 +4235,32 @@ export default function InputData() {
         );
         finalDen = jatuhGrid.length || 1;
       } else if (isIdentifikasiPasien) {
-        const isValid = identifikasiGrid.every((r) => {
-          if (r.nama_pasien.trim() === "" || r.no_rm.trim() === "") return false;
-          if (!r.petugas || r.petugas.trim() === "") return false;
-          if (!r.lokasi || r.lokasi.trim() === "") return false;
-          
-          const moments = Object.values(r.moments || {});
-          const activeMoments = moments.filter(m => m.aktif);
-          if (activeMoments.length === 0) return false;
-          
-          return true;
-        });
-
-        if (!isValid && identifikasiGrid.length > 0) {
-          alert("Data observasi identifikasi pasien belum lengkap (nama pasien, no rm, nama petugas, lokasi identifikasi, dan minimal satu checklist observasi harus terisi).");
+        const hasCheckedWithoutName = identifikasiGrid.some(
+          (r) =>
+            String(r.petugas || "").trim() === "" &&
+            IDENTIFIKASI_ELEMEN_LIST.some(
+              (el) => typeof getIdentifikasiElements(r)[el.key] === "boolean",
+            ),
+        );
+        if (hasCheckedWithoutName) {
+          alert(
+            "Ada baris yang sudah dicentang elemen monitoring-nya tetapi Nama Petugas masih kosong.",
+          );
           setIsSubmitting(false);
           return;
         }
 
-        let totalNum = 0;
-        let totalDen = 0;
-        identifikasiGrid.forEach(row => {
-           Object.values(row.moments || {}).forEach(m => {
-              if (m.aktif) {
-                 m.petugas = row.petugas;
-                 m.lokasi = row.lokasi;
-                 totalDen++;
-                 if (m.patuh) totalNum++;
-              }
-           });
-        });
-        finalNum = totalNum;
-        finalDen = totalDen || 1;
+        const observedRows = identifikasiGrid.filter(isIdentifikasiRowObserved);
+        if (observedRows.length === 0) {
+          alert(
+            "Belum ada elemen monitoring yang dicentang. Klik kotak elemen monitoring (1–5) pada baris petugas terlebih dahulu.",
+          );
+          setIsSubmitting(false);
+          return;
+        }
+
+        finalNum = observedRows.filter(isIdentifikasiRowCompliant).length;
+        finalDen = observedRows.length || 1;
       } else if (isWaktuTunggu) {
         const filledWt = waktuTungguGrid.filter(isRajalRowFilled);
         if (filledWt.length === 0) {
@@ -4907,7 +5051,7 @@ export default function InputData() {
     const inferredDate =
       (isVisiteDokter && visiteGrid[0]?.tanggal) ||
       (isRisikoJatuh && jatuhGrid[0]?.tanggal) ||
-      (isIdentifikasiPasien && identifikasiGrid[0]?.tanggal_observasi) ||
+      (isIdentifikasiPasien && (data.tanggal || identifikasiGrid[0]?.tanggal_observasi)) ||
       (isWaktuTunggu && (waktuTungguGrid.find(isRajalRowFilled)?.tanggal || waktuTungguGrid[0]?.tanggal)) ||
       (isRekamMedis && (rekamMedisBundle.kelengkapan_24jam.find((r) => r.no_rm || r.nama_pasien)?.tanggal || rekamMedisBundle.kelengkapan_24jam[0]?.tanggal)) ||
       (radiologiMode && (
@@ -4990,7 +5134,18 @@ export default function InputData() {
       visite_details: isVisiteDokter ? [...visiteGrid] : undefined,
       jatuh_details: isRisikoJatuh ? [...jatuhGrid] : undefined,
       identifikasi_details: isIdentifikasiPasien
-        ? [...identifikasiGrid]
+        ? identifikasiGrid
+            .filter(isIdentifikasiRowObserved)
+            .map((row) =>
+              syncIdentifikasiRowElements({
+                ...row,
+                tanggal_observasi: inferredDate,
+                lokasi: row.lokasi || data.unit || "",
+                nama_pasien:
+                  row.nama_pasien ||
+                  `Observasi 5 Elemen Identifikasi (${row.petugas})`,
+              }),
+            )
         : undefined,
       waktu_tunggu_details: isWaktuTunggu ? filledRajalRows : undefined,
       rekam_medis_details: isRekamMedis
@@ -5301,6 +5456,7 @@ export default function InputData() {
                 setFormValue("indikator_id", "");
                 setVisiteGrid([]);
                 setJatuhGrid([]);
+                setIdentifikasiGrid([]);
                 setWaktuTungguGrid([]);
                 setActiveRajalSheet("Penyakit Dalam");
                 setRekamMedisBundle(createEmptyRekamMedisBundle(getDefaultInputDate()));
@@ -5342,6 +5498,7 @@ export default function InputData() {
                 setFormValue("sub_unit", "");
                 setAisyahSubMode("");
                 setFormValue("indikator_id", "");
+                setIdentifikasiGrid([]);
                 setUnitSearch("");
               }}
               onAddRoom={handleOpenAddRoom}
@@ -5466,6 +5623,12 @@ export default function InputData() {
                             !!matchedProfile && watchIndikatorId === matchedProfile.id;
                           const isDone =
                             !!matchedProfile && guidedCompletionSet.has(matchedProfile.id);
+                          const savedMonthsForItem = matchedProfile
+                            ? unitIndicatorSavedMonthsMap.get(matchedProfile.id) || []
+                            : [];
+                          const savedMonthsBadge = !isDone
+                            ? summarizeSavedMonthsBadge(savedMonthsForItem)
+                            : "";
 
                           const badgeStyle =
                             item.badge === "INM"
@@ -5522,6 +5685,17 @@ export default function InputData() {
                                         }`}
                                       >
                                         <CheckCircle2 size={10} /> Sudah Diinput
+                                      </span>
+                                    )}
+                                    {!isDone && savedMonthsBadge && (
+                                      <span
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                          isActive
+                                            ? "bg-white/20 text-white border border-white/25"
+                                            : "bg-sky-50 text-sky-700 border border-sky-200"
+                                        }`}
+                                      >
+                                        Data: {savedMonthsBadge}
                                       </span>
                                     )}
                                   </div>
@@ -6122,486 +6296,398 @@ export default function InputData() {
                 </div>
               )}
 
-              {/* Advanced Custom Form: Kepatuhan Identifikasi Pasien */}
-              {isIdentifikasiPasien && (
-                <div className="space-y-4 border-t border-emerald-100/10 pt-4 animate-in fade-in duration-300">
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-emerald-50/60 border border-emerald-200/70 rounded-2xl p-4">
-                    <div>
-                      <h4 className="font-extrabold text-sm md:text-base text-[#0c2415] tracking-wide">
-                        Tabel Input Data Kepatuhan Identifikasi Pasien
-                      </h4>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <span className="px-3 py-1 rounded-xl bg-white border border-emerald-200 text-[11px] font-bold text-emerald-900">
-                        Unit: {selectedUnit?.name || "-"}
-                      </span>
-                      <span className="px-3 py-1 rounded-xl bg-white border border-emerald-200 text-[11px] font-bold text-emerald-900">
-                        Bulan: {formattedBulanLabel}
-                      </span>
-                    </div>
-                  </div>
+              {/* Advanced Custom Form: Kepatuhan Identifikasi Pasien (Sesuai Format Formulir Excel RS) */}
+              {isIdentifikasiPasien &&
+                (() => {
+                  const observedRows = identifikasiGrid.filter(isIdentifikasiRowObserved);
+                  const num = observedRows.filter(isIdentifikasiRowCompliant).length;
+                  const den = observedRows.length;
+                  const pctNum = den > 0 ? (num / den) * 100 : 0;
+                  const pct = pctNum.toFixed(2);
+                  const pctShort = den > 0 ? `${pctNum.toFixed(2).replace(/\.00$/, "")}%` : "-";
+                  const isMet = den > 0 && pctNum >= 100;
 
-                  <div className="space-y-4">
-                      {identifikasiGrid.map((row, idx) => (
-                        <div
-                          key={`${row.id}-${idx}`}
-                          className="bg-white border text-left border-gray-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col gap-4 group hover:border-[#10a37f] transition-all relative overflow-hidden"
-                        >
-                          <div className="absolute top-0 left-0 w-1 h-full bg-[#10a37f] opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                  const elementStats = IDENTIFIKASI_ELEMEN_LIST.map((el) => {
+                    const compliantCount = observedRows.filter(
+                      (r) => getIdentifikasiElements(r)[el.key] === true,
+                    ).length;
+                    const elPct =
+                      den > 0 ? Math.round((compliantCount / den) * 100) : null;
+                    return { ...el, compliantCount, elPct };
+                  });
+                  const weakElements = elementStats.filter(
+                    (s) => s.elPct !== null && s.elPct < 100,
+                  );
 
-                          {/* Row Header & Delete */}
-                          <div className="flex justify-end items-center border-b border-slate-100 pb-3">
+                  return (
+                    <div className="space-y-6 border-t border-emerald-100/40 pt-4 animate-in fade-in duration-300">
+                      <div className="bg-white rounded-[26px] border border-slate-200/80 shadow-[0_6px_22px_rgba(15,23,42,0.05)] overflow-hidden">
+                        {/* Emerald Header */}
+                        <div className="bg-[#0d9468] px-5 md:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white">
+                          <div>
+                            <h4 className="font-extrabold text-sm md:text-base tracking-tight">
+                              Formulir Kepatuhan Identifikasi Pasien
+                            </h4>
+                            <p className="text-[11px] md:text-xs font-medium text-emerald-50 mt-0.5">
+                              Unit: {selectedUnit?.name || "-"} • Bulan: {formattedBulanLabel} • Target: 100%
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                               type="button"
-                              data-skip-global-delete-confirm="true"
-                              onClick={() => handleRemoveIdentifikasiRow(row.id)}
-                              className="text-rose-400 hover:text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition-colors ml-2"
-                              title="Hapus Form Observasi"
+                              onClick={handleMarkAllIdentifikasiElemen}
+                              className="inline-flex items-center gap-1.5 bg-emerald-500/35 hover:bg-emerald-500/55 border border-white/30 text-white px-3.5 py-2 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
                             >
-                              <Trash2 size={16} />
+                              <CheckCircle2 size={14} />
+                              Centang Semua (100%)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleAddIdentifikasiRow}
+                              className="inline-flex items-center gap-1.5 bg-white hover:bg-emerald-50 text-[#0d9468] px-4 py-2 text-xs font-extrabold rounded-xl transition-all shadow-xs cursor-pointer"
+                            >
+                              <Plus size={14} />
+                              Tambah Petugas
                             </button>
                           </div>
-
-                          {/* Top: Observasi Details (Centered) */}
-                          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-center">
-                            <div className="space-y-1 text-center">
-                              <label className="block text-[10px] font-extrabold text-slate-500 uppercase text-center">
-                                Tgl Observasi
-                              </label>
-                              <input
-                                type="date"
-                                data-testid={`identifikasi-tgl-observasi-${idx}`}
-                                value={row.tanggal_observasi}
-                                onChange={(e) =>
-                                  handleUpdateIdentifikasi(row.id, "tanggal_observasi", e.target.value)
-                                }
-                                className="w-full text-xs font-bold text-center border border-slate-200 px-3 py-2 rounded-xl outline-none focus:border-emerald-500 bg-slate-50/50 cursor-pointer"
-                              />
-                            </div>
-                            <div className="space-y-1 text-center">
-                              <label className="block text-[10px] font-extrabold text-slate-500 uppercase text-center">
-                                Jam
-                              </label>
-                              <input
-                                type="time"
-                                data-testid={`identifikasi-jam-observasi-${idx}`}
-                                value={row.jam_observasi}
-                                onChange={(e) =>
-                                  handleUpdateIdentifikasi(row.id, "jam_observasi", e.target.value)
-                                }
-                                className="w-full text-xs font-bold text-center border border-slate-200 px-3 py-2 rounded-xl outline-none focus:border-emerald-500 bg-slate-50/50 cursor-pointer"
-                              />
-                            </div>
-                            <div className="space-y-1 md:col-span-2 text-center">
-                              <label className="block text-[10px] font-extrabold text-slate-500 uppercase text-center">
-                                Nama Observer
-                              </label>
-                              <input
-                                type="text"
-                                data-testid={`identifikasi-nama-observer-${idx}`}
-                                value={row.nama_observer}
-                                onChange={(e) =>
-                                  handleUpdateIdentifikasi(row.id, "nama_observer", e.target.value)
-                                }
-                                className="w-full text-xs font-bold text-center border border-slate-200 px-3 py-2 rounded-xl outline-none focus:border-emerald-500 bg-slate-50/50"
-                                placeholder="Observer..."
-                              />
-                            </div>
-                          </div>
-
-                          {/* Info Pasien (Centered) */}
-                          <div className="bg-slate-50 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 border border-slate-100 text-center">
-                            <div className="text-center">
-                              <label className="block text-[9px] font-extrabold text-slate-400 uppercase text-center">Nama Pasien</label>
-                              <input
-                                type="text"
-                                data-testid={`identifikasi-nama-pasien-${idx}`}
-                                value={row.nama_pasien}
-                                onChange={(e) => handleUpdateIdentifikasi(row.id, "nama_pasien", e.target.value)}
-                                className="w-full text-xs font-bold text-center border-b border-slate-200 px-1 py-1 outline-none focus:border-emerald-500 bg-transparent"
-                                placeholder="Nama Pasien"
-                              />
-                            </div>
-                            <div className="text-center">
-                              <label className="block text-[9px] font-extrabold text-slate-400 uppercase text-center">No RM</label>
-                              <input
-                                type="text"
-                                data-testid={`identifikasi-no-rm-${idx}`}
-                                value={row.no_rm}
-                                onChange={(e) => handleUpdateIdentifikasi(row.id, "no_rm", e.target.value)}
-                                className="w-full text-xs font-bold text-center border-b border-slate-200 px-1 py-1 outline-none focus:border-emerald-500 bg-transparent"
-                                placeholder="00-00-00"
-                              />
-                            </div>
-                            <div className="text-center">
-                              <label className="block text-[9px] font-extrabold text-slate-400 uppercase text-center">Tanggal Lahir</label>
-                              <input
-                                type="date"
-                                data-testid={`identifikasi-tanggal-lahir-${idx}`}
-                                value={row.tanggal_lahir}
-                                onChange={(e) => handleUpdateIdentifikasi(row.id, "tanggal_lahir", e.target.value)}
-                                className="w-full text-xs font-bold text-center border-b border-slate-200 px-1 py-1 outline-none focus:border-emerald-500 bg-transparent cursor-pointer"
-                              />
-                            </div>
-                            <div className="text-center">
-                              <label className="block text-[9px] font-extrabold text-slate-400 uppercase text-center">Jenis Kelamin</label>
-                              <select
-                                data-testid={`identifikasi-jenis-kelamin-${idx}`}
-                                value={row.jenis_kelamin}
-                                onChange={(e) => handleUpdateIdentifikasi(row.id, "jenis_kelamin", e.target.value)}
-                                className="w-full text-xs font-bold text-center [text-align-last:center] border-b border-slate-200 px-1 py-1 outline-none focus:border-emerald-500 bg-transparent appearance-none cursor-pointer"
-                              >
-                                <option value="">- Pilih JK -</option>
-                                <option value="Laki-Laki">Laki-Laki</option>
-                                <option value="Perempuan">Perempuan</option>
-                              </select>
-                            </div>
-                          </div>
-
-                          {/* Data Observasi Utama (Horizontal Table) */}
-                          <div className="w-full border border-emerald-100 rounded-xl bg-white shadow-xs overflow-hidden">
-                             <table className="w-full text-left border-collapse table-fixed">
-                               <thead className="bg-[#10a37f] text-white">
-                                 <tr>
-                                   <th className="px-2 py-1 font-extrabold uppercase border-r border-[#0e8f6e] text-[9px] text-center w-[14%] align-middle bg-[#0e8f6e] sticky left-0 z-10">Komponen</th>
-                                   {momentHeaders.map((hdr, index) => {
-                                      const momentKey = `moment_${index}`;
-
-                                      const isPatuhReal = row.moments[momentKey]?.patuh;
-                                      const isAktif = row.moments[momentKey]?.aktif;
-                                      return (
-                                        <th key={index} className="px-1 py-1 font-bold uppercase text-center border-r border-[#0e8f6e] align-middle w-[9.5%] relative group">
-                                          <div className="text-[7.5px] font-bold leading-tight truncate px-0.5 py-1 mb-0.5">{hdr.title}</div>
-                                          
-                                          {/* Status compliance under the header */}
-                                          <div className="mt-1 flex justify-center h-4 items-center">
-                                             {isAktif ? (
-                                               isPatuhReal === true ? (
-                                                  <span className="bg-emerald-600 text-white border border-emerald-400 px-1 py-0.2 rounded-[3px] text-[7px] font-extrabold tracking-tight">PATUH</span>
-                                               ) : (
-                                                  <span className="bg-rose-500 text-white border border-rose-400 px-1 py-0.2 rounded-[3px] text-[7px] font-extrabold tracking-tight">TDK PATUH</span>
-                                               )
-                                             ) : (
-                                                <span className="text-emerald-200/50 text-[7px] font-bold tracking-tight uppercase">OFF</span>
-                                             )}
-                                          </div>
-
-                                          {/* Enhanced hover tooltip */}
-                                          <div className="absolute hidden group-hover:block bottom-full left-1/2 transform -translate-x-1/2 mb-2 w-48 p-2 bg-slate-900/95 text-white text-[9px] rounded shadow-lg z-50 text-center font-normal uppercase leading-normal">
-                                            {hdr.label}
-                                          </div>
-                                        </th>
-                                      );
-                                   })}
-                                 </tr>
-                               </thead>
-                               <tbody className="bg-white">
-                                 {/* Baris 1: Siapa yang melakukan (Single inline text input) */}
-                                 <tr className="border-b border-slate-100 bg-slate-50/20">
-                                   <td className="px-2 py-1.5 font-extrabold text-slate-700 align-middle bg-slate-50 border-r border-slate-100 sticky left-0 z-10 text-[9px]">
-                                      1. Siapa melakukan
-                                   </td>
-                                   <td colSpan={9} className="px-2 py-1 align-middle border-r border-slate-100">
-                                      <input 
-                                         type="text"
-                                         value={row.petugas || ""} 
-                                         onChange={(e) => handleUpdateIdentifikasi(row.id, "petugas", e.target.value)}
-                                         placeholder="Tulis nama / peran petugas (contoh: Perawat A, Dokter Budi)..."
-                                         className="w-full text-[9px] font-bold border border-slate-200 px-2.5 py-1 rounded-sm outline-none focus:border-emerald-500 bg-white placeholder:text-slate-400 placeholder:font-normal"
-                                      />
-                                   </td>
-                                 </tr>
-
-                                 {/* Baris 2: Apa yang ditanyakan? */}
-                                 <tr className="border-b border-slate-100 bg-white">
-                                   <td colSpan={10} className="px-2 py-1.5 font-bold text-slate-700 bg-transparent align-middle sticky left-0 z-10 text-[9px] leading-tight">
-                                      2. Yang ditanyakan?
-                                   </td>
-                                 </tr>
-                                 <tr className="border-b border-slate-100">
-                                   <td className="px-2 py-2 pl-4 font-semibold text-slate-600 align-middle bg-slate-50 border-r border-slate-100 sticky left-0 z-10 text-[9px]">
-                                      a. Nama Lengkap
-                                   </td>
-                                   {[0,1,2,3,4,5,6,7,8].map((idx) => {
-                                      const momentKey = `moment_${idx}`;
-                                      const mData = row.moments[momentKey] || { tanya_nama: null, tanya_tgllahir: null };
-                                      return (
-                                        <td key={idx} className="px-1 py-1.5 align-middle border-r border-slate-100 text-center">
-                                           <TriStateSelector
-                                              value={mData.tanya_nama}
-                                              onChange={(val) => handleUpdateIdentifikasiMoment(row.id, momentKey, "tanya_nama", val)}
-                                           />
-                                        </td>
-                                      );
-                                   })}
-                                 </tr>
-                                 <tr className="border-b border-slate-100">
-                                   <td className="px-2 py-2 pl-4 font-semibold text-slate-600 align-middle bg-slate-50 border-r border-slate-100 sticky left-0 z-10 text-[9px]">
-                                      b. Tanggal Lahir
-                                   </td>
-                                   {[0,1,2,3,4,5,6,7,8].map((idx) => {
-                                      const momentKey = `moment_${idx}`;
-                                      const mData = row.moments[momentKey] || { tanya_nama: null, tanya_tgllahir: null };
-                                      return (
-                                        <td key={idx} className="px-1 py-1.5 align-middle border-r border-slate-100 text-center">
-                                           <TriStateSelector
-                                              value={mData.tanya_tgllahir}
-                                              onChange={(val) => handleUpdateIdentifikasiMoment(row.id, momentKey, "tanya_tgllahir", val)}
-                                           />
-                                        </td>
-                                      );
-                                   })}
-                                 </tr>
-
-                                 {/* Baris 3: Bagaimana menanyakannya? */}
-                                 <tr className="border-b border-slate-100 bg-white">
-                                   <td colSpan={10} className="px-2 py-1.5 font-bold text-slate-700 bg-transparent align-middle sticky left-0 z-10 text-[9px] leading-tight">
-                                      3. Cara menanyakan?
-                                   </td>
-                                 </tr>
-                                 <tr className="border-b border-slate-100">
-                                   <td className="px-2 py-2 pl-4 font-semibold text-slate-600 align-middle bg-slate-50 border-r border-slate-100 sticky left-0 z-10 text-[9px]">
-                                      a. Secara Verbal
-                                   </td>
-                                   {[0,1,2,3,4,5,6,7,8].map((idx) => {
-                                      const momentKey = `moment_${idx}`;
-                                      const mData = row.moments[momentKey] || { cara_verbal: null, cara_visual: null };
-                                      return (
-                                        <td key={idx} className="px-1 py-1.5 align-middle border-r border-slate-100 text-center">
-                                           <TriStateSelector
-                                              value={mData.cara_verbal}
-                                              onChange={(val) => handleUpdateIdentifikasiMoment(row.id, momentKey, "cara_verbal", val)}
-                                           />
-                                        </td>
-                                      );
-                                   })}
-                                 </tr>
-                                 <tr className="border-b border-slate-100">
-                                   <td className="px-2 py-2 pl-4 font-semibold text-slate-600 align-middle bg-slate-50 border-r border-slate-100 sticky left-0 z-10 text-[9px]">
-                                      b. Secara Visual
-                                   </td>
-                                   {[0,1,2,3,4,5,6,7,8].map((idx) => {
-                                      const momentKey = `moment_${idx}`;
-                                      const mData = row.moments[momentKey] || { cara_verbal: null, cara_visual: null };
-                                      return (
-                                        <td key={idx} className="px-1 py-1.5 align-middle border-r border-slate-100 text-center">
-                                           <TriStateSelector
-                                              value={mData.cara_visual}
-                                              onChange={(val) => handleUpdateIdentifikasiMoment(row.id, momentKey, "cara_visual", val)}
-                                           />
-                                        </td>
-                                      );
-                                   })}
-                                 </tr>
-
-                                 {/* Baris 4: Dimana dilakukan identifikasi? */}
-                                 <tr className="bg-slate-50/25">
-                                   <td className="px-2 py-1.5 font-extrabold text-slate-700 align-middle bg-slate-50 border-r border-slate-100 sticky left-0 z-10 text-[9px]">
-                                      4. Lokasi Identifikasi
-                                   </td>
-                                   <td colSpan={9} className="px-2 py-1 align-middle border-r border-slate-100">
-                                      <button
-                                         type="button"
-                                         data-testid={`lokasi-identifikasi-trigger-${idx}`}
-                                         onClick={() => {
-                                            setLokasiPickerSearch("");
-                                            setLokasiPickerRowId(row.id);
-                                         }}
-                                         className="w-full flex items-center justify-between gap-2 text-[10px] font-bold border border-slate-200 hover:border-emerald-500 px-2.5 py-1.5 rounded-lg outline-none focus:border-emerald-500 bg-white hover:bg-emerald-50/30 transition-all cursor-pointer text-left"
-                                      >
-                                         <span className="flex items-center gap-2 truncate">
-                                            {row.lokasi ? (
-                                              <>
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img
-                                                  src={getUnitVisualConfig(row.lokasi).iconSrc}
-                                                  alt=""
-                                                  referrerPolicy="no-referrer"
-                                                  className="w-4 h-4 object-contain shrink-0"
-                                                />
-                                                <span className="text-slate-800 font-extrabold">
-                                                  {row.lokasi}
-                                                </span>
-                                              </>
-                                            ) : (
-                                              <span className="text-slate-400 font-semibold">
-                                                -- Pilih Lokasi Identifikasi --
-                                              </span>
-                                            )}
-                                         </span>
-                                         <ChevronDown size={13} className="text-slate-400 shrink-0" />
-                                      </button>
-                                   </td>
-                                 </tr>
-                               </tbody>
-                             </table>
-                          </div>
                         </div>
-                      ))}
 
-                      <div className="flex items-center gap-4 pt-2">
-                        <button
-                          type="button"
-                          onClick={handleAddIdentifikasiRow}
-                          className="flex items-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-[#10a37f] px-4 py-2 text-xs font-bold rounded-xl transition-all shadow-sm"
-                        >
-                          Tambah Baris Observasi
-                        </button>
+                        {/* Quick Saved-Month Bar */}
+                        {renderSavedMonthsBar(
+                          `Periode ${formattedBulanLabel} belum memiliki data monitoring tersimpan (daftar petugas Excel disiapkan di bawah).`,
+                        )}
+
+                        {/* Excel-Style Monitoring Table */}
+                        <div className="p-3 md:p-4 overflow-x-auto bg-white">
+                          <table className="w-full text-left border-collapse border border-slate-300 bg-white">
+                            <thead>
+                              <tr className="bg-slate-100 text-[11px] font-extrabold text-slate-800 uppercase tracking-wider">
+                                <th
+                                  rowSpan={2}
+                                  className="py-3 px-2.5 w-12 text-center border border-slate-300 align-middle"
+                                >
+                                  NO
+                                </th>
+                                <th
+                                  rowSpan={2}
+                                  className="py-3 px-4 min-w-[240px] text-left border border-slate-300 align-middle"
+                                >
+                                  NAMA PETUGAS
+                                </th>
+                                <th
+                                  colSpan={5}
+                                  className="py-2 px-3 text-center border border-slate-300"
+                                >
+                                  ELEMEN MONITORING
+                                </th>
+                                <th
+                                  rowSpan={2}
+                                  className="py-3 px-3 w-28 text-center border border-slate-300 align-middle"
+                                >
+                                  CAPAIAN
+                                </th>
+                                <th
+                                  rowSpan={2}
+                                  className="py-3 px-2.5 w-16 text-center border border-slate-300 align-middle"
+                                >
+                                  AKSI
+                                </th>
+                              </tr>
+                              <tr className="bg-slate-50 text-[11px] font-extrabold text-slate-700">
+                                {IDENTIFIKASI_ELEMEN_LIST.map((el) => (
+                                  <th
+                                    key={el.key}
+                                    title={el.description}
+                                    className="py-2 px-2 w-16 text-center border border-slate-300 cursor-help"
+                                  >
+                                    {el.num}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+
+                            <tbody className="text-xs">
+                              {identifikasiGrid.length === 0 ? (
+                                <tr>
+                                  <td
+                                    colSpan={9}
+                                    className="py-8 px-4 text-center text-slate-400 font-semibold border border-slate-300"
+                                  >
+                                    Belum ada baris petugas. Klik tombol &quot;Tambah Petugas&quot; di kanan atas.
+                                  </td>
+                                </tr>
+                              ) : (
+                                identifikasiGrid.map((row, idx) => {
+                                  const elems = getIdentifikasiElements(row);
+                                  const observed = isIdentifikasiRowObserved(row);
+                                  const compliant = isIdentifikasiRowCompliant(row);
+                                  const checkedCount = IDENTIFIKASI_ELEMEN_LIST.filter(
+                                    (el) => elems[el.key] === true,
+                                  ).length;
+
+                                  return (
+                                    <tr
+                                      key={row.id || idx}
+                                      className="hover:bg-slate-50/70 transition-colors"
+                                    >
+                                      <td className="py-2.5 px-2.5 text-center font-bold text-slate-500 tabular-nums border border-slate-300">
+                                        {idx + 1}
+                                      </td>
+                                      <td className="py-2 px-3 border border-slate-300">
+                                        <input
+                                          type="text"
+                                          data-testid={`identifikasi-nama-petugas-${idx}`}
+                                          value={row.petugas || ""}
+                                          onChange={(e) =>
+                                            handleUpdateIdentifikasi(row.id, "petugas", e.target.value)
+                                          }
+                                          placeholder="Ketik nama petugas..."
+                                          className="w-full bg-transparent text-xs font-bold text-slate-800 outline-none focus:text-emerald-800 placeholder:text-slate-400 placeholder:font-normal py-0.5"
+                                        />
+                                      </td>
+                                      {IDENTIFIKASI_ELEMEN_LIST.map((el) => {
+                                        const val = elems[el.key];
+                                        return (
+                                          <td
+                                            key={el.key}
+                                            className="py-2 px-2 text-center border border-slate-300"
+                                          >
+                                            <button
+                                              type="button"
+                                              data-testid={`identifikasi-elemen-${idx}-${el.num}`}
+                                              title={`Elemen ${el.num}: ${el.description}`}
+                                              aria-label={`Elemen ${el.num} untuk ${row.petugas || `Petugas ${idx + 1}`}`}
+                                              onClick={() =>
+                                                handleToggleIdentifikasiElemen(row.id, el.key)
+                                              }
+                                              className={`w-7 h-7 rounded-lg inline-flex items-center justify-center transition-all cursor-pointer ${
+                                                val === true
+                                                  ? "bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700"
+                                                  : val === false
+                                                    ? "bg-rose-50 text-rose-500 border border-rose-200 hover:bg-rose-100"
+                                                    : "bg-slate-50 text-slate-300 border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40"
+                                              }`}
+                                            >
+                                              {val === true ? (
+                                                <Check size={14} strokeWidth={3} />
+                                              ) : val === false ? (
+                                                <X size={13} strokeWidth={2.5} />
+                                              ) : null}
+                                            </button>
+                                          </td>
+                                        );
+                                      })}
+                                      <td className="py-2.5 px-2.5 text-center border border-slate-300">
+                                        {!observed ? (
+                                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500">
+                                            Belum
+                                          </span>
+                                        ) : compliant ? (
+                                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-black bg-emerald-100 text-emerald-700 tabular-nums">
+                                            100%
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-black bg-rose-100 text-rose-700 tabular-nums">
+                                            {checkedCount}/5
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2.5 px-2.5 text-center border border-slate-300">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRemoveIdentifikasiRow(row.id)}
+                                          title="Hapus baris petugas"
+                                          aria-label={`Hapus baris ${row.petugas || idx + 1}`}
+                                          className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors cursor-pointer"
+                                        >
+                                          <Trash2 size={15} />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })
+                              )}
+                            </tbody>
+
+                            <tfoot>
+                              <tr className="bg-slate-100 font-black text-xs text-slate-800">
+                                <td
+                                  colSpan={2}
+                                  className="py-3 px-4 text-center uppercase tracking-wider border border-slate-300"
+                                >
+                                  CAPAIAN
+                                </td>
+                                {elementStats.map((st) => (
+                                  <td
+                                    key={st.key}
+                                    className={`py-3 px-2 text-center tabular-nums border border-slate-300 ${
+                                      st.elPct === null
+                                        ? "text-slate-400"
+                                        : st.elPct >= 100
+                                          ? "text-emerald-700"
+                                          : "text-rose-600"
+                                    }`}
+                                  >
+                                    {st.elPct === null ? "-" : `${st.elPct}%`}
+                                  </td>
+                                ))}
+                                <td
+                                  className={`py-3 px-2.5 text-center tabular-nums border border-slate-300 ${
+                                    den === 0
+                                      ? "text-slate-400"
+                                      : isMet
+                                        ? "text-emerald-700"
+                                        : "text-rose-600"
+                                  }`}
+                                >
+                                  {pctShort}
+                                </td>
+                                <td className="py-3 px-2.5 text-center text-[11px] font-bold text-slate-600 tabular-nums border border-slate-300">
+                                  {den > 0 ? `${num}/${den}` : "-"}
+                                </td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+
+                        {/* Keterangan Elemen Monitoring (Sesuai Excel) */}
+                        <div className="px-5 md:px-6 py-4 bg-slate-50/80 border-t border-slate-200">
+                          <h5 className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-2">
+                            Keterangan Elemen Monitoring
+                          </h5>
+                          <ol className="space-y-1 text-xs font-medium text-slate-600 leading-relaxed">
+                            {IDENTIFIKASI_ELEMEN_LIST.map((el) => (
+                              <li key={el.key} className="flex gap-2 items-start">
+                                <span className="font-extrabold text-emerald-700 shrink-0 tabular-nums">
+                                  {el.num}.
+                                </span>
+                                <span>{el.description}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
                       </div>
 
-                      {identifikasiGrid.length > 0 &&
-                        (() => {
-                          let calcNum = 0;
-                          let calcDen = 0;
-                          let tglLahirIssue = 0;
-                          identifikasiGrid.forEach((d) => {
-                             Object.values(d.moments || {}).forEach((m) => {
-                                if (m.aktif) {
-                                   calcDen++;
-                                   if (m.patuh) calcNum++;
-                                   if (m.tanya_tgllahir === "Tidak") tglLahirIssue++;
-                                }
-                             });
-                          });
-                          
-                          const num = calcNum;
-                          const den = calcDen;
-                          const pct =
-                            den > 0 ? ((num / den) * 100).toFixed(2) : "0.00";
-                          const target = 100;
-                          const isMet = parseFloat(pct) >= target;
+                      {/* Hasil Perhitungan */}
+                      <div className="bg-emerald-50/50 border border-emerald-100 rounded-3xl p-6">
+                        <h4 className="font-extrabold text-xs text-emerald-800 uppercase tracking-widest mb-4">
+                          Hasil Perhitungan
+                        </h4>
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                          <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                              Numerator
+                            </span>
+                            <span className="text-2xl font-black text-emerald-600 tabular-nums">
+                              {num}
+                            </span>
+                          </div>
+                          <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                              Denominator
+                            </span>
+                            <span className="text-2xl font-black text-emerald-600 tabular-nums">
+                              {den}
+                            </span>
+                          </div>
+                          <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                              Persentase
+                            </span>
+                            <span className="text-2xl font-black text-emerald-600 tabular-nums">
+                              {pct}%
+                            </span>
+                          </div>
+                          <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                              Target
+                            </span>
+                            <span className="text-2xl font-black text-emerald-600 tabular-nums">
+                              100%
+                            </span>
+                          </div>
+                          <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
+                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                              Status
+                            </span>
+                            {den === 0 ? (
+                              <span className="text-xs font-black text-slate-500 bg-slate-100 px-3 py-1 rounded-lg mt-1">
+                                BELUM DIISI
+                              </span>
+                            ) : isMet ? (
+                              <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-lg mt-1">
+                                MENCAPAI
+                              </span>
+                            ) : (
+                              <span className="text-sm font-black text-rose-600 bg-rose-100 px-3 py-1 rounded-lg mt-1">
+                                BELUM
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
 
-                          return (
-                            <div className="mt-8 space-y-6">
-                              {/* Hasil Perhitungan */}
-                              <div className="bg-emerald-50/50 border border-emerald-100 rounded-3xl p-6">
-                                <h4 className="font-extrabold text-xs text-emerald-800 uppercase tracking-widest mb-4">
-                                  Hasil Perhitungan
-                                </h4>
-                                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                                  <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                      Numerator
-                                    </span>
-                                    <span className="text-2xl font-black text-emerald-600">
-                                      {num}
-                                    </span>
-                                  </div>
-                                  <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                      Denominator
-                                    </span>
-                                    <span className="text-2xl font-black text-emerald-600">
-                                      {den}
-                                    </span>
-                                  </div>
-                                  <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                      Persentase
-                                    </span>
-                                    <span className="text-2xl font-black text-emerald-600">
-                                      {pct}%
-                                    </span>
-                                  </div>
-                                  <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                      Target
-                                    </span>
-                                    <span className="text-2xl font-black text-emerald-600">
-                                      100%
-                                    </span>
-                                  </div>
-                                  <div className="bg-white border border-emerald-100 rounded-2xl p-4 flex flex-col justify-center items-center">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
-                                      Status
-                                    </span>
-                                    {isMet ? (
-                                      <span className="text-sm font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-lg mt-1">
-                                        MENCAPAI
-                                      </span>
-                                    ) : (
-                                      <span className="text-sm font-black text-rose-600 bg-rose-100 px-3 py-1 rounded-lg mt-1">
-                                        BELUM
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Analisis & Rekomendasi */}
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                                  <h4 className="font-extrabold text-sm text-slate-800 mb-3 flex items-center gap-2">
-                                    <Sparkles
-                                      size={18}
-                                      className="text-amber-500"
-                                    />{" "}
-                                    Analisa Capaian
-                                  </h4>
-                                  <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                                    Berdasarkan hasil observasi, terdapat{" "}
-                                    <strong>{den}</strong> observasi
-                                    identifikasi pasien. Sebanyak{" "}
-                                    <strong>{num}</strong> observasi dilakukan
-                                    sesuai standar dan{" "}
-                                    <strong>{den - num}</strong> observasi belum
-                                    sesuai standar. Persentase kepatuhan sebesar{" "}
-                                    <strong>{pct}%</strong> sehingga{" "}
-                                    {isMet
-                                      ? "telah mencapai"
-                                      : "belum mencapai"}{" "}
-                                    target indikator 100%.
-                                    {tglLahirIssue > 0 &&
-                                      ` Ketidaksesuaian banyak ditemukan pada proses verifikasi tanggal lahir pasien.`}
-                                  </p>
-                                </div>
-                                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
-                                  <h4 className="font-extrabold text-sm text-slate-800 mb-3 flex items-center gap-2">
-                                    <Target
-                                      size={18}
-                                      className="text-emerald-500"
-                                    />{" "}
-                                    Rekomendasi Otomatis
-                                  </h4>
-                                  <ul className="text-xs text-slate-600 leading-relaxed font-medium space-y-2">
-                                    <li className="flex gap-2 items-start">
-                                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>{" "}
-                                      <span className="flex-1">
-                                        Meningkatkan kepatuhan petugas dalam
-                                        melakukan verifikasi dua identitas
-                                        pasien.
-                                      </span>
-                                    </li>
-                                    <li className="flex gap-2 items-start">
-                                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>{" "}
-                                      <span className="flex-1">
-                                        Melakukan refresh training identifikasi
-                                        pasien.
-                                      </span>
-                                    </li>
-                                    <li className="flex gap-2 items-start">
-                                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>{" "}
-                                      <span className="flex-1">
-                                        Melakukan supervisi berkala oleh kepala
-                                        unit.
-                                      </span>
-                                    </li>
-                                    <li className="flex gap-2 items-start">
-                                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>{" "}
-                                      <span className="flex-1">
-                                        Melakukan audit observasi identifikasi
-                                        pasien setiap bulan.
-                                      </span>
-                                    </li>
-                                  </ul>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })()}
+                      {/* Analisis & Rekomendasi */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
+                          <h4 className="font-extrabold text-sm text-slate-800 mb-3 flex items-center gap-2">
+                            <Sparkles size={18} className="text-amber-500" /> Analisa Capaian
+                          </h4>
+                          <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                            {den === 0 ? (
+                              <>
+                                Belum ada elemen monitoring (1–5) yang dicentang untuk periode{" "}
+                                <strong>{formattedBulanLabel}</strong>. Klik kotak pada kolom Elemen Monitoring (1–5) sesuai hasil observasi kepatuhan identifikasi petugas.
+                              </>
+                            ) : (
+                              <>
+                                Berdasarkan hasil monitoring 5 elemen identifikasi pasien, terdapat{" "}
+                                <strong>{den}</strong> petugas yang diamati. Sebanyak{" "}
+                                <strong>{num}</strong> petugas patuh penuh pada seluruh 5 elemen monitoring dan{" "}
+                                <strong>{den - num}</strong> petugas belum memenuhi seluruh elemen. Persentase kepatuhan sebesar{" "}
+                                <strong>{pct}%</strong> sehingga{" "}
+                                {isMet ? "telah mencapai" : "belum mencapai"} target indikator 100%.
+                                {weakElements.length > 0 &&
+                                  ` Ketidaksesuaian ditemukan pada elemen ke-${weakElements.map((w) => w.num).join(", ")}.`}
+                              </>
+                            )}
+                          </p>
+                        </div>
+                        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
+                          <h4 className="font-extrabold text-sm text-slate-800 mb-3 flex items-center gap-2">
+                            <Target size={18} className="text-emerald-500" /> Rekomendasi Otomatis
+                          </h4>
+                          <ul className="text-xs text-slate-600 leading-relaxed font-medium space-y-2">
+                            <li className="flex gap-2 items-start">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
+                              <span className="flex-1">
+                                Meningkatkan kepatuhan petugas dalam melakukan verifikasi dua identitas pasien (nama lengkap, tanggal lahir, atau No. RM).
+                              </span>
+                            </li>
+                            <li className="flex gap-2 items-start">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
+                              <span className="flex-1">
+                                Melakukan refresh training identifikasi pasien pada seluruh 5 elemen monitoring.
+                              </span>
+                            </li>
+                            <li className="flex gap-2 items-start">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
+                              <span className="flex-1">
+                                Melakukan supervisi berkala oleh kepala unit dan PIC mutu ruangan.
+                              </span>
+                            </li>
+                            <li className="flex gap-2 items-start">
+                              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></div>
+                              <span className="flex-1">
+                                Melakukan rekapitulasi audit observasi identifikasi pasien setiap bulan.
+                              </span>
+                            </li>
+                          </ul>
+                        </div>
+                      </div>
                     </div>
-                </div>
-              )}
+                  );
+                })()}
 
               {/* Specialized Form: Waktu Tunggu Rawat Jalan < 60 Menit (Multi-Sheet Poli Workbook) */}
               {isWaktuTunggu && (
@@ -8936,231 +9022,321 @@ export default function InputData() {
                 </div>
               )}
 
-              {/* Shared Specialized Form: Angka Kematian Ibu & Angka Kematian Bayi (PONEK - IBS) */}
-              {kematianConfig && (
-                <div className="bg-[#f8fafc] border border-white rounded-[28px] overflow-hidden shadow-[8px_8px_20px_rgba(160,175,195,0.2),-8px_-8px_20px_rgba(255,255,255,0.95)] animate-in fade-in">
-                  <div className="bg-emerald-600 p-5 flex items-center justify-between flex-wrap gap-3">
-                    <div>
-                      <h3 className="font-extrabold text-white tracking-wide text-sm md:text-base">
-                        {kematianConfig.tableTitle}
-                      </h3>
-                      <p className="text-[11px] font-semibold text-emerald-100">
-                        Unit: {selectedUnit?.name || "-"} {selectedSubUnit ? `(${selectedSubUnit})` : ""} • Bulan: {formattedBulanLabel}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleAddKematianRow}
-                      className="flex items-center gap-1.5 bg-white text-emerald-800 hover:bg-emerald-50 px-3.5 py-1.5 rounded-xl text-xs font-black transition-colors"
-                    >
-                      Tambah Baris Data
-                    </button>
-                  </div>
+              {/* Shared Specialized Form: Angka Kematian Ibu & Angka Kematian Bayi (Sesuai Format Tabel Excel) */}
+              {kematianConfig &&
+                (() => {
+                  const isIbu = kematianConfig.key === "kematian_ibu";
+                  const kNum = kematianGrid.reduce(
+                    (acc, curr) => acc + (Number(curr.jumlah_kematian) || 0),
+                    0,
+                  );
+                  const kPop = Math.max(
+                    0,
+                    ...kematianGrid.map((r) => Number(r.jumlah_populasi) || 0),
+                  );
+                  const kPctNum = kPop > 0 ? (kNum / kPop) * 100 : 0;
+                  const kPctText =
+                    kPop > 0 ? kPctNum.toFixed(2).replace(/\.00$/, "") : "0";
+                  const targetLabel =
+                    selectedIndikatorProfile?.target || (isIbu ? "0%" : "≤ 0.2%");
+                  const targetMax = isIbu ? 0 : 0.2;
+                  const isTargetMet = kPop > 0 && kPctNum <= targetMax;
 
-                  <datalist id="ponek-dpjp-list">
-                    {RSUD_DPJP_LIST.map((dok) => (
-                      <option key={dok} value={dok} />
-                    ))}
-                  </datalist>
+                  return (
+                    <div className="space-y-6 border-t border-emerald-100/40 pt-4 animate-in fade-in duration-300">
+                      <div className="bg-white rounded-[26px] border border-slate-200/80 shadow-[0_6px_22px_rgba(15,23,42,0.05)] overflow-hidden">
+                        {/* Emerald Header */}
+                        <div className="bg-[#0d9468] px-5 md:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white">
+                          <div>
+                            <h4 className="font-extrabold text-sm md:text-base tracking-tight">
+                              {isIbu
+                                ? "Formulir Angka Kematian Ibu"
+                                : "Formulir Angka Kematian Bayi"}
+                            </h4>
+                            <p className="text-[11px] md:text-xs font-medium text-emerald-50 mt-0.5">
+                              Unit: {selectedUnit?.name || "-"}{" "}
+                              {selectedSubUnit ? `(${selectedSubUnit})` : ""} • Bulan:{" "}
+                              {formattedBulanLabel} • Target: {targetLabel}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={handleMarkNihilKematian}
+                              className="inline-flex items-center gap-1.5 bg-emerald-500/35 hover:bg-emerald-500/55 border border-white/30 text-white px-3.5 py-2 text-xs font-extrabold rounded-xl transition-all cursor-pointer"
+                            >
+                              <CheckCircle2 size={14} />
+                              {kematianConfig.nilLabel}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleAddKematianRow}
+                              className="inline-flex items-center gap-1.5 bg-white hover:bg-emerald-50 text-[#0d9468] px-4 py-2 text-xs font-extrabold rounded-xl transition-all shadow-xs cursor-pointer"
+                            >
+                              <Plus size={14} />
+                              Tambah Baris Data
+                            </button>
+                          </div>
+                        </div>
 
-                  <div className="p-3 md:p-4 overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[940px]">
-                      <thead>
-                        <tr className="bg-emerald-50/55 border-b border-emerald-100 text-emerald-950">
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-10 text-center rounded-tl-xl border-r border-emerald-100/30">
-                            No
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-32 border-r border-emerald-100/30">
-                            Tanggal
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[190px] border-r border-emerald-100/30">
-                            Nama Pasien
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-28 border-r border-emerald-100/30">
-                            No. RM
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[140px] border-r border-emerald-100/30">
-                            Alamat
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[130px] border-r border-emerald-100/30">
-                            DX
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[160px] border-r border-emerald-100/30">
-                            DPJP
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-32 border-r border-emerald-100/30">
-                            Rujukan / Non
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-36 border-r border-emerald-100/30">
-                            {kematianConfig.populationLabel}
-                          </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-14 text-center rounded-tr-xl">
-                            Aksi
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {kematianGrid.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={10}
-                              className="py-12 text-center text-gray-400 text-xs italic font-semibold border-b border-emerald-50 bg-[#fafdfc]"
-                            >
-                              Belum ada data. Klik &quot;Tambah Baris Data&quot; untuk mencatat.
-                            </td>
-                          </tr>
-                        ) : (
-                          kematianGrid.map((row, idx) => (
-                            <tr
-                              key={`${row.id}-${idx}`}
-                              className="border-b border-gray-100 hover:bg-emerald-50/15 transition-colors"
-                            >
-                              <td className="py-3 px-2.5 text-center text-xs font-bold text-gray-500 border-r border-emerald-50">
-                                {idx + 1}
-                              </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="date"
-                                  value={row.tanggal}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(row.id, "tanggal", e.target.value)
-                                  }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
-                                />
-                              </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <div className="space-y-1.5">
-                                  <input
-                                    type="text"
-                                    placeholder="Nama Pasien (atau klik Nihil)"
-                                    value={row.nama_pasien}
-                                    onChange={(e) =>
-                                      handleUpdateKematian(row.id, "nama_pasien", e.target.value)
-                                    }
-                                    className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 outline-none focus:border-emerald-400"
-                                  />
-                                  <div className="flex items-center justify-between gap-1.5">
-                                    <span className="text-[10px] font-bold text-slate-500">
-                                      Jml:
-                                    </span>
+                        {/* Quick Saved-Month Navigation Bar */}
+                        {renderSavedMonthsBar(
+                          `Periode ${formattedBulanLabel} belum memiliki kasus kematian tercatat di database.`,
+                        )}
+
+                        <div className="p-3 md:p-4 overflow-x-auto bg-white">
+                          <table className="w-full text-left border-collapse border border-slate-300 bg-white min-w-[900px]">
+                            <thead>
+                              <tr className="bg-slate-100 text-[11px] font-extrabold text-slate-800 uppercase tracking-wider">
+                                <th className="py-3 px-2.5 w-12 text-center border border-slate-300">
+                                  NO
+                                </th>
+                                <th className="py-3 px-3 w-36 text-center border border-slate-300">
+                                  TANGGAL
+                                </th>
+                                <th className="py-3 px-3 w-28 text-center border border-slate-300">
+                                  NO RM
+                                </th>
+                                <th className="py-3 px-3 min-w-[180px] border border-slate-300">
+                                  NAMA PASIEN
+                                </th>
+                                {isIbu && (
+                                  <th className="py-3 px-3 min-w-[170px] border border-slate-300">
+                                    ALAMAT
+                                  </th>
+                                )}
+                                <th className="py-3 px-3 min-w-[180px] border border-slate-300">
+                                  DIAGNOSA
+                                </th>
+                                <th className="py-3 px-3 min-w-[190px] text-center border border-slate-300">
+                                  DPJP
+                                </th>
+                                <th className="py-3 px-3 w-32 text-center border border-slate-300">
+                                  RUJUKAN / NON
+                                </th>
+                                <th className="py-3 px-2.5 w-14 text-center border border-slate-300">
+                                  AKSI
+                                </th>
+                              </tr>
+                            </thead>
+
+                            <tbody className="text-xs">
+                              {kematianGrid.length === 0 ? (
+                                <tr>
+                                  <td
+                                    colSpan={isIbu ? 9 : 8}
+                                    className="py-10 px-4 text-center text-slate-400 font-semibold border border-slate-300"
+                                  >
+                                    Belum ada data kasus pada periode ini. Klik &quot;{kematianConfig.nilLabel}&quot; atau &quot;Tambah Baris Data&quot;.
+                                  </td>
+                                </tr>
+                              ) : (
+                                kematianGrid.map((row, idx) => {
+                                  const isNihilRow =
+                                    row.nama_pasien.trim().toLowerCase() === "nihil" &&
+                                    Number(row.jumlah_kematian || 0) === 0;
+                                  return (
+                                    <tr
+                                      key={row.id || idx}
+                                      className={`transition-colors ${
+                                        isNihilRow
+                                          ? "bg-emerald-50/40"
+                                          : "hover:bg-slate-50/70"
+                                      }`}
+                                    >
+                                      <td className="py-2.5 px-2.5 text-center font-bold text-slate-500 tabular-nums border border-slate-300">
+                                        {idx + 1}
+                                      </td>
+                                      <td className="py-2 px-2.5 text-center border border-slate-300">
+                                        <input
+                                          type="date"
+                                          value={row.tanggal}
+                                          onChange={(e) =>
+                                            handleUpdateKematian(
+                                              row.id,
+                                              "tanggal",
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center cursor-pointer"
+                                        />
+                                      </td>
+                                      <td className="py-2 px-2.5 text-center border border-slate-300">
+                                        <input
+                                          type="text"
+                                          placeholder="No. RM"
+                                          value={row.no_rm}
+                                          onChange={(e) =>
+                                            handleUpdateKematian(
+                                              row.id,
+                                              "no_rm",
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center tabular-nums placeholder:text-slate-400 placeholder:font-normal"
+                                        />
+                                      </td>
+                                      <td className="py-2 px-3 border border-slate-300">
+                                        <div className="flex items-center gap-1.5">
+                                          <input
+                                            type="text"
+                                            placeholder="Nama pasien..."
+                                            value={row.nama_pasien}
+                                            onChange={(e) =>
+                                              handleUpdateKematian(
+                                                row.id,
+                                                "nama_pasien",
+                                                e.target.value,
+                                              )
+                                            }
+                                            className={`w-full bg-transparent outline-none text-xs font-bold placeholder:text-slate-400 placeholder:font-normal ${
+                                              isNihilRow
+                                                ? "text-emerald-700"
+                                                : "text-slate-800"
+                                            }`}
+                                          />
+                                          {isNihilRow && (
+                                            <span className="shrink-0 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-black">
+                                              0 Kasus
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      {isIbu && (
+                                        <td className="py-2 px-3 border border-slate-300">
+                                          <input
+                                            type="text"
+                                            placeholder="Alamat pasien..."
+                                            value={row.alamat}
+                                            onChange={(e) =>
+                                              handleUpdateKematian(
+                                                row.id,
+                                                "alamat",
+                                                e.target.value,
+                                              )
+                                            }
+                                            className="w-full bg-transparent outline-none text-xs font-medium text-slate-700 placeholder:text-slate-400"
+                                          />
+                                        </td>
+                                      )}
+                                      <td className="py-2 px-3 border border-slate-300">
+                                        <input
+                                          type="text"
+                                          placeholder="Diagnosa..."
+                                          value={row.dx}
+                                          onChange={(e) =>
+                                            handleUpdateKematian(
+                                              row.id,
+                                              "dx",
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="w-full bg-transparent outline-none text-xs font-medium text-slate-700 placeholder:text-slate-400"
+                                        />
+                                      </td>
+                                      <td className="py-1.5 px-2 text-center border border-slate-300">
+                                        <TableCellSelect
+                                          value={row.dpjp || ""}
+                                          onChange={(val) =>
+                                            handleUpdateKematian(row.id, "dpjp", val)
+                                          }
+                                          options={RSUD_DPJP_LIST}
+                                          extraOption={row.dpjp}
+                                          placeholder="Pilih DPJP"
+                                          ariaLabel="Pilih Dokter DPJP"
+                                        />
+                                      </td>
+                                      <td className="py-1.5 px-2 text-center border border-slate-300">
+                                        <TableCellSelect
+                                          value={row.rujukan_status || ""}
+                                          onChange={(val) =>
+                                            handleUpdateKematian(
+                                              row.id,
+                                              "rujukan_status",
+                                              val,
+                                            )
+                                          }
+                                          options={["Rujukan", "Non-Rujukan"]}
+                                          placeholder="-"
+                                          ariaLabel="Pilih Status Rujukan"
+                                        />
+                                      </td>
+                                      <td className="py-2 px-2.5 text-center border border-slate-300">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleRemoveKematianRow(row.id)
+                                          }
+                                          className="text-rose-500 hover:text-rose-700 hover:bg-rose-50 p-1.5 rounded-lg transition-colors cursor-pointer"
+                                          title="Hapus Baris"
+                                        >
+                                          <Trash2 size={15} />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })
+                              )}
+                            </tbody>
+
+                            <tfoot>
+                              <tr className="bg-slate-100 text-xs font-black text-slate-800">
+                                <td
+                                  colSpan={isIbu ? 4 : 3}
+                                  className="py-3 px-4 border border-slate-300 uppercase tracking-wider"
+                                >
+                                  Nilai / Persentase
+                                </td>
+                                <td
+                                  colSpan={3}
+                                  className="py-2 px-3 border border-slate-300"
+                                >
+                                  <div className="flex items-center justify-end gap-2.5">
+                                    <label className="text-[11px] font-bold text-slate-600 normal-case">
+                                      {kematianConfig.populationLabel}:
+                                    </label>
                                     <input
                                       type="number"
-                                      min="0"
-                                      value={row.jumlah_kematian}
+                                      min="1"
+                                      placeholder="Mis. 22"
+                                      value={kPop > 0 ? kPop : ""}
                                       onChange={(e) =>
-                                        handleUpdateKematian(
-                                          row.id,
-                                          "jumlah_kematian",
-                                          e.target.value === "" ? "" : Number(e.target.value),
+                                        handleUpdateKematianPopulasi(
+                                          e.target.value === ""
+                                            ? ""
+                                            : Number(e.target.value),
                                         )
                                       }
-                                      className="w-12 text-center bg-white border border-slate-200 rounded-md px-1 py-0.5 text-[11px] font-extrabold text-slate-800 outline-none"
+                                      className="w-24 text-center bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-extrabold text-slate-800 outline-none focus:border-emerald-500 tabular-nums"
                                     />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        handleUpdateKematian(row.id, "nama_pasien", "Nihil");
-                                        handleUpdateKematian(row.id, "no_rm", "-");
-                                      }}
-                                      className="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold"
-                                    >
-                                      {kematianConfig.nilLabel}
-                                    </button>
                                   </div>
-                                </div>
-                              </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  placeholder="No. RM"
-                                  value={row.no_rm}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(row.id, "no_rm", e.target.value)
-                                  }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
-                                />
-                              </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  placeholder="Alamat"
-                                  value={row.alamat}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(row.id, "alamat", e.target.value)
-                                  }
-                                  className="w-full bg-transparent outline-none text-xs font-medium text-slate-700"
-                                />
-                              </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  placeholder="Diagnosis (DX)"
-                                  value={row.dx}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(row.id, "dx", e.target.value)
-                                  }
-                                  className="w-full bg-transparent outline-none text-xs font-medium text-slate-700"
-                                />
-                              </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  list="ponek-dpjp-list"
-                                  placeholder="Nama DPJP"
-                                  value={row.dpjp}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(row.id, "dpjp", e.target.value)
-                                  }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
-                                />
-                              </td>
-                              <td className="py-3 px-2 border-r border-emerald-50">
-                                <select
-                                  value={row.rujukan_status}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(row.id, "rujukan_status", e.target.value)
-                                  }
-                                  className="w-full h-8 rounded-lg bg-slate-100 text-xs font-bold text-slate-800 outline-none px-1.5"
+                                </td>
+                                <td
+                                  colSpan={2}
+                                  className="py-3 px-3 text-center border border-slate-300 tabular-nums"
                                 >
-                                  <option value="">-- Pilih --</option>
-                                  <option value="Rujukan">Rujukan</option>
-                                  <option value="Non-Rujukan">Non-Rujukan</option>
-                                </select>
-                              </td>
-                              <td className="py-3 px-2.5 text-center border-r border-emerald-50">
-                                <input
-                                  type="number"
-                                  min="1"
-                                  placeholder="Mis. 40"
-                                  value={row.jumlah_populasi}
-                                  onChange={(e) =>
-                                    handleUpdateKematian(
-                                      row.id,
-                                      "jumlah_populasi",
-                                      e.target.value === "" ? "" : Number(e.target.value),
-                                    )
-                                  }
-                                  className="w-full text-center bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-extrabold text-slate-800 outline-none focus:border-emerald-400"
-                                />
-                              </td>
-                              <td className="py-3 px-2.5 text-center">
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveKematianRow(row.id)}
-                                  className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded-lg transition-colors"
-                                  title="Hapus Baris"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-black ${
+                                      kPop === 0
+                                        ? "bg-slate-200/70 text-slate-600"
+                                        : isTargetMet
+                                          ? "bg-emerald-100 text-emerald-700"
+                                          : "bg-rose-100 text-rose-700"
+                                    }`}
+                                  >
+                                    {kPop > 0
+                                      ? `${kNum}/${kPop} (${kPctText}%)`
+                                      : "-"}
+                                  </span>
+                                </td>
+                              </tr>
+                            </tfoot>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
               {/* Specialized Form: Kepatuhan Pengkajian Nyeri (ICU) */}
               {isPengkajianNyeriIcu && (
@@ -10227,19 +10403,6 @@ export default function InputData() {
                     </div>
                   </div>
 
-                  <datalist id="lab-unit-pengirim-list">
-                    <option value="IGD" />
-                    <option value="Ranap Aisyah Anak" />
-                    <option value="Ranap Aisyah Bedah" />
-                    <option value="Ranap Fatimah" />
-                    <option value="Ranap Khadijah" />
-                    <option value="Emergency Kebidanan" />
-                    <option value="Ranap Usman" />
-                    <option value="ICU" />
-                    <option value="IBS" />
-                    <option value="Rawat Jalan" />
-                  </datalist>
-
                   <datalist id="lab-jenis-spesimen-list">
                     <option value="Darah" />
                     <option value="Urin" />
@@ -10314,16 +10477,15 @@ export default function InputData() {
                                   className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
                                 />
                               </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  list="lab-unit-pengirim-list"
-                                  placeholder="Unit Pengirim"
-                                  value={row.unit_pengirim}
-                                  onChange={(e) =>
-                                    handleUpdateSampelLab(row.id, "unit_pengirim", e.target.value)
+                              <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                <TableCellSelect
+                                  value={normalizeStandardRoomName(row.unit_pengirim, standardRoomOptions)}
+                                  onChange={(val) =>
+                                    handleUpdateSampelLab(row.id, "unit_pengirim", val)
                                   }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                  options={standardRoomOptions}
+                                  placeholder="Pilih Ruangan"
+                                  ariaLabel="Unit Pengirim"
                                 />
                               </td>
                               <td className="py-3 px-2.5 border-r border-emerald-50">
@@ -10525,16 +10687,6 @@ export default function InputData() {
                     </div>
                   </div>
 
-                  <datalist id="keamanan-ruangan-list">
-                    <option value="Ranap Aisyah Anak" />
-                    <option value="Ranap Aisyah Bedah" />
-                    <option value="Ranap Fatimah" />
-                    <option value="Ranap Khadijah" />
-                    <option value="Ranap Usman" />
-                    <option value="ICU" />
-                    <option value="IGD" />
-                  </datalist>
-
                   <div className="p-3 md:p-4 overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[940px]">
                       <thead>
@@ -10622,16 +10774,24 @@ export default function InputData() {
                                   className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
                                 />
                               </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  list="keamanan-ruangan-list"
-                                  placeholder="Ruangan"
-                                  value={row.ruangan}
-                                  onChange={(e) =>
-                                    handleUpdateKunjungan(row.id, "ruangan", e.target.value)
+                              <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                <TableCellSelect
+                                  value={
+                                    row.ruangan === "Seluruh Ruang Rawat Inap"
+                                      ? row.ruangan
+                                      : normalizeStandardRoomName(row.ruangan, standardRoomOptions)
                                   }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                  onChange={(val) =>
+                                    handleUpdateKunjungan(row.id, "ruangan", val)
+                                  }
+                                  options={standardRoomOptions}
+                                  extraOption={
+                                    row.ruangan === "Seluruh Ruang Rawat Inap"
+                                      ? "Seluruh Ruang Rawat Inap"
+                                      : undefined
+                                  }
+                                  placeholder="Pilih Ruangan"
+                                  ariaLabel="Ruangan"
                                 />
                               </td>
                               <td className="py-3 px-2.5 text-center border-r border-emerald-50">
@@ -10742,23 +10902,6 @@ export default function InputData() {
                     </button>
                   </div>
 
-                  <datalist id="kesling-unit-list">
-                    <option value="IGD" />
-                    <option value="Ranap Aisyah Anak" />
-                    <option value="Ranap Aisyah Bedah" />
-                    <option value="Ranap Fatimah" />
-                    <option value="Ranap Khadijah" />
-                    <option value="Emergency Kebidanan" />
-                    <option value="Ranap Usman" />
-                    <option value="ICU" />
-                    <option value="IBS" />
-                    <option value="Rawat Jalan" />
-                    <option value="Radiologi" />
-                    <option value="Laboratorium" />
-                    <option value="Farmasi" />
-                    <option value="Laundry / CSSD" />
-                  </datalist>
-
                   <div className="p-3 md:p-4 overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[940px]">
                       <thead>
@@ -10824,16 +10967,15 @@ export default function InputData() {
                                   className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
                                 />
                               </td>
-                              <td className="py-3 px-2.5 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  list="kesling-unit-list"
-                                  placeholder="Nama Unit"
-                                  value={row.unit}
-                                  onChange={(e) =>
-                                    handleUpdateSanitasi(row.id, "unit", e.target.value)
+                              <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                <TableCellSelect
+                                  value={normalizeStandardRoomName(row.unit, standardRoomOptions)}
+                                  onChange={(val) =>
+                                    handleUpdateSanitasi(row.id, "unit", val)
                                   }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                  options={standardRoomOptions}
+                                  placeholder="Pilih Ruangan"
+                                  ariaLabel="Unit Sanitasi"
                                 />
                               </td>
                               {(["toilet", "wastafel", "saluran_pembuangan"] as const).map(
@@ -11022,16 +11164,15 @@ export default function InputData() {
                                   className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                 />
                               </td>
-                              <td className="py-3 px-3 border-r border-emerald-50">
-                                <input
-                                  type="text"
-                                  list="kesling-unit-list"
-                                  placeholder="Unit Layanan"
-                                  value={row.unit}
-                                  onChange={(e) =>
-                                    handleUpdateLimbah(row.id, "unit", e.target.value)
+                              <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                <TableCellSelect
+                                  value={normalizeStandardRoomName(row.unit, standardRoomOptions)}
+                                  onChange={(val) =>
+                                    handleUpdateLimbah(row.id, "unit", val)
                                   }
-                                  className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                  options={standardRoomOptions}
+                                  placeholder="Pilih Ruangan"
+                                  ariaLabel="Unit Limbah"
                                 />
                               </td>
                               <td className="py-3 px-3 text-center border-r border-emerald-50">
@@ -11119,49 +11260,71 @@ export default function InputData() {
                     </button>
                   </div>
 
-                  <datalist id="cssd-unit-list">
-                    <option value="IBS / OK" />
-                    <option value="VK / Kebidanan" />
-                    <option value="IGD" />
-                    <option value="ICU" />
-                    <option value="Rawat Jalan" />
-                    <option value="Ranap Aisyah Bedah" />
-                    <option value="Ranap Aisyah Anak" />
-                    <option value="Ranap Fatimah" />
-                    <option value="Ranap Khadijah" />
-                    <option value="Ranap Usman" />
-                  </datalist>
-
                   <div className="p-3 md:p-4 overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[940px]">
+                    <table className="w-full text-left border-collapse min-w-[1040px]">
                       <thead>
-                        <tr className="bg-emerald-50/55 border-b border-emerald-100 text-emerald-950">
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-10 text-center rounded-tl-xl border-r border-emerald-100/30">
-                            No
+                        <tr className="bg-emerald-50/70 border-b border-emerald-200/80 text-emerald-950">
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase w-11 text-center align-middle rounded-tl-xl border-r border-emerald-100/80"
+                          >
+                            NO
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-32 border-r border-emerald-100/30">
-                            Tanggal
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase w-32 text-center align-middle border-r border-emerald-100/80"
+                          >
+                            TANGGAL
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[160px] border-r border-emerald-100/30">
-                            Nama Ruangan / Unit
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase min-w-[155px] align-middle border-r border-emerald-100/80"
+                          >
+                            NAMA RUANGAN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-40 border-r border-emerald-100/30">
-                            Jam Permintaan Alat Steril
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase text-center w-36 align-middle border-r border-emerald-100/80"
+                          >
+                            JAM PERMINTAAN ALAT STERIL
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-40 border-r border-emerald-100/30">
-                            Jam Diberikan Sesuai Permintaan
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase text-center w-36 align-middle border-r border-emerald-100/80"
+                          >
+                            JAM DIBERIKAN SESUAI PERMINTAAN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[220px] border-r border-emerald-100/30">
-                            Keterangan
+                          <th className="py-2 px-2.5 font-extrabold text-[11px] uppercase text-center border-b border-r border-emerald-200/80">
+                            TARGET 100 %
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-24 border-r border-emerald-100/30">
-                            Target (100%)
+                          <th
+                            colSpan={2}
+                            className="py-2 px-2.5 font-extrabold text-[11px] uppercase text-center border-b border-r border-emerald-200/80"
+                          >
+                            CAPAIAN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-24 border-r border-emerald-100/30">
-                            Capaian
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase min-w-[150px] text-center align-middle border-r border-emerald-100/80"
+                          >
+                            KETERANGAN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-14 text-center rounded-tr-xl">
-                            Aksi
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2 font-extrabold text-[11px] uppercase w-12 text-center align-middle rounded-tr-xl"
+                          >
+                            AKSI
+                          </th>
+                        </tr>
+                        <tr className="bg-emerald-50/45 border-b border-emerald-200 text-emerald-900">
+                          <th className="py-2 px-2.5 font-extrabold text-[10px] uppercase text-center w-32 border-r border-emerald-100/80">
+                            WAKTU &le; 60 MENIT
+                          </th>
+                          <th className="py-2 px-2 font-extrabold text-[10px] uppercase text-center w-24 border-r border-emerald-100/80">
+                            TERPENUHI
+                          </th>
+                          <th className="py-2 px-2 font-extrabold text-[10px] uppercase text-center w-28 border-r border-emerald-100/80">
+                            TIDAK TERPENUHI
                           </th>
                         </tr>
                       </thead>
@@ -11169,7 +11332,7 @@ export default function InputData() {
                         {alatSterilGrid.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={9}
+                              colSpan={10}
                               className="py-12 text-center text-gray-400 text-xs italic font-semibold border-b border-emerald-50 bg-[#fafdfc]"
                             >
                               Belum ada data permintaan alat steril. Klik &quot;Tambah Permintaan&quot; untuk mulai mencatat.
@@ -11179,37 +11342,38 @@ export default function InputData() {
                           alatSterilGrid.map((row, idx) => {
                             const hasTimes =
                               row.jam_permintaan !== "" && row.jam_diberikan !== "";
+                            const showDuration = hasTimes || Number(row.selisih_menit) > 0;
+                            const withinTarget = Number(row.selisih_menit) <= 60;
                             return (
                               <tr
                                 key={`${row.id}-${idx}`}
                                 className="border-b border-gray-100 hover:bg-emerald-50/15 transition-colors"
                               >
-                                <td className="py-3 px-2.5 text-center text-xs font-bold text-gray-500 border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center text-xs font-bold text-gray-500 border-r border-emerald-50">
                                   {idx + 1}
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
+                                <td className="py-2.5 px-2 border-r border-emerald-50">
                                   <input
                                     type="date"
                                     value={row.tanggal}
                                     onChange={(e) =>
                                       handleUpdateAlatSteril(row.id, "tanggal", e.target.value)
                                     }
-                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
-                                  <input
-                                    type="text"
-                                    list="cssd-unit-list"
-                                    placeholder="Nama Ruangan / Unit"
-                                    value={row.nama_ruangan}
-                                    onChange={(e) =>
-                                      handleUpdateAlatSteril(row.id, "nama_ruangan", e.target.value)
+                                <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                  <TableCellSelect
+                                    value={normalizeStandardRoomName(row.nama_ruangan, standardRoomOptions)}
+                                    onChange={(val) =>
+                                      handleUpdateAlatSteril(row.id, "nama_ruangan", val)
                                     }
-                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                    options={standardRoomOptions}
+                                    placeholder="Pilih Ruangan"
+                                    ariaLabel="Nama Ruangan"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 text-center border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
                                   <input
                                     type="time"
                                     value={row.jam_permintaan}
@@ -11219,7 +11383,7 @@ export default function InputData() {
                                     className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 text-center border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
                                   <input
                                     type="time"
                                     value={row.jam_diberikan}
@@ -11229,73 +11393,73 @@ export default function InputData() {
                                     className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
-                                  <div className="space-y-1.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleUpdateAlatSteril(row.id, "sesuai_standar", true)
-                                        }
-                                        className={`flex-1 py-1 px-2 rounded-lg text-[10px] font-black border transition-all ${
-                                          row.sesuai_standar === true
-                                            ? "bg-emerald-600 text-white border-emerald-700"
-                                            : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-emerald-50"
-                                        }`}
-                                      >
-                                        Tepat Waktu
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleUpdateAlatSteril(row.id, "sesuai_standar", false)
-                                        }
-                                        className={`flex-1 py-1 px-2 rounded-lg text-[10px] font-black border transition-all ${
-                                          row.sesuai_standar === false
-                                            ? "bg-rose-600 text-white border-rose-700"
-                                            : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-rose-50"
-                                        }`}
-                                      >
-                                        Terlambat
-                                      </button>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      {hasTimes && (
-                                        <span className="text-[10px] font-bold text-slate-500 shrink-0">
-                                          {row.selisih_menit}m
-                                        </span>
-                                      )}
-                                      <input
-                                        type="text"
-                                        placeholder="Catatan (opsional)"
-                                        value={row.keterangan}
-                                        onChange={(e) =>
-                                          handleUpdateAlatSteril(row.id, "keterangan", e.target.value)
-                                        }
-                                        className="w-full bg-white/80 border border-slate-200 rounded-md px-2 py-1 text-[11px] font-medium text-slate-700 outline-none focus:border-emerald-400"
-                                      />
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="py-3 px-2 text-center border-r border-emerald-50">
-                                  <span className="inline-block px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-black">
-                                    100%
-                                  </span>
-                                </td>
-                                <td className="py-3 px-2 text-center border-r border-emerald-50">
-                                  {row.sesuai_standar === true ? (
-                                    <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-black">
-                                      100%
-                                    </span>
-                                  ) : row.sesuai_standar === false ? (
-                                    <span className="inline-block px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-[11px] font-black">
-                                      0%
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
+                                  {showDuration ? (
+                                    <span
+                                      className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-extrabold tracking-wide ${
+                                        withinTarget
+                                          ? "bg-emerald-50 text-emerald-800"
+                                          : "bg-rose-50 text-rose-700"
+                                      }`}
+                                    >
+                                      {row.selisih_menit} MENIT
                                     </span>
                                   ) : (
-                                    <span className="text-xs text-gray-400">-</span>
+                                    <span className="text-xs text-gray-300">-</span>
                                   )}
                                 </td>
-                                <td className="py-3 px-2.5 text-center">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateAlatSteril(row.id, "sesuai_standar", true)
+                                    }
+                                    title="Tandai Terpenuhi"
+                                    className={`w-9 h-7 rounded-lg text-xs font-black transition-all inline-flex items-center justify-center border ${
+                                      row.sesuai_standar === true
+                                        ? "bg-emerald-600 text-white border-emerald-700 shadow-sm"
+                                        : "bg-transparent text-transparent border-transparent hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-600"
+                                    }`}
+                                  >
+                                    {row.sesuai_standar === true ? (
+                                      <Check className="w-4 h-4 stroke-[3]" />
+                                    ) : (
+                                      "·"
+                                    )}
+                                  </button>
+                                </td>
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateAlatSteril(row.id, "sesuai_standar", false)
+                                    }
+                                    title="Tandai Tidak Terpenuhi"
+                                    className={`w-9 h-7 rounded-lg text-xs font-black transition-all inline-flex items-center justify-center border ${
+                                      row.sesuai_standar === false
+                                        ? "bg-rose-600 text-white border-rose-700 shadow-sm"
+                                        : "bg-transparent text-transparent border-transparent hover:border-rose-200 hover:bg-rose-50/60 hover:text-rose-600"
+                                    }`}
+                                  >
+                                    {row.sesuai_standar === false ? (
+                                      <Check className="w-4 h-4 stroke-[3]" />
+                                    ) : (
+                                      "·"
+                                    )}
+                                  </button>
+                                </td>
+                                <td className="py-2.5 px-2.5 border-r border-emerald-50">
+                                  <input
+                                    type="text"
+                                    placeholder="Keterangan (opsional)"
+                                    value={row.keterangan}
+                                    onChange={(e) =>
+                                      handleUpdateAlatSteril(row.id, "keterangan", e.target.value)
+                                    }
+                                    className="w-full bg-transparent outline-none text-xs font-medium text-slate-700"
+                                  />
+                                </td>
+                                <td className="py-2.5 px-2 text-center">
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveAlatSterilRow(row.id)}
@@ -11338,57 +11502,77 @@ export default function InputData() {
                     </button>
                   </div>
 
-                  <datalist id="laundry-linen-list">
-                    <option value="Sprei" />
-                    <option value="Sarung Bantal" />
-                    <option value="Selimut" />
-                    <option value="Stik Laken" />
-                    <option value="Baju Pasien" />
-                    <option value="Perlak" />
-                    <option value="Handuk" />
-                  </datalist>
-
-                  <datalist id="laundry-ranap-list">
-                    <option value="Ranap Aisyah Anak" />
-                    <option value="Ranap Aisyah Bedah" />
-                    <option value="Ranap Fatimah" />
-                    <option value="Ranap Khadijah" />
-                    <option value="Ranap Usman" />
-                    <option value="ICU" />
-                    <option value="IBS" />
-                    <option value="IGD" />
-                  </datalist>
-
                   <div className="p-3 md:p-4 overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[940px]">
+                    <table className="w-full text-left border-collapse min-w-[1060px]">
                       <thead>
-                        <tr className="bg-emerald-50/55 border-b border-emerald-100 text-emerald-950">
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-10 text-center rounded-tl-xl border-r border-emerald-100/30">
-                            No
+                        <tr className="bg-emerald-50/70 border-b border-emerald-200/80 text-emerald-950">
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase w-11 text-center align-middle rounded-tl-xl border-r border-emerald-100/80"
+                          >
+                            NO
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-32 border-r border-emerald-100/30">
-                            Tanggal
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase w-32 text-center align-middle border-r border-emerald-100/80"
+                          >
+                            TANGGAL
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[150px] border-r border-emerald-100/30">
-                            Nama Ruangan (Ranap)
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase min-w-[140px] align-middle border-r border-emerald-100/80"
+                          >
+                            NAMA RUANGAN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[140px] border-r border-emerald-100/30">
-                            Jenis Linen
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2.5 font-extrabold text-[11px] uppercase min-w-[140px] align-middle border-r border-emerald-100/80"
+                          >
+                            JENIS LINEN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-32 border-r border-emerald-100/30">
-                            Jam Permintaan Linen
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2 font-extrabold text-[11px] uppercase text-center w-24 align-middle border-r border-emerald-100/80"
+                          >
+                            JUMLAH LINEN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-32 border-r border-emerald-100/30">
-                            Jam Linen Dikirim
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2 font-extrabold text-[11px] uppercase text-center w-32 align-middle border-r border-emerald-100/80"
+                          >
+                            JAM PERMINTAAN LINEN
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase text-center w-32 border-r border-emerald-100/30">
-                            Jam Linen Diterima
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2 font-extrabold text-[11px] uppercase text-center w-32 align-middle border-r border-emerald-100/80"
+                          >
+                            JAM LINEN DIKIRIM
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase min-w-[230px] border-r border-emerald-100/30">
-                            Standar SOP &le; 30 Menit / Keterangan
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2 font-extrabold text-[11px] uppercase text-center w-32 align-middle border-r border-emerald-100/80"
+                          >
+                            JAM LINEN DITERIMA
                           </th>
-                          <th className="py-3 px-2.5 font-extrabold text-xs uppercase w-14 text-center rounded-tr-xl">
-                            Aksi
+                          <th
+                            colSpan={2}
+                            className="py-2 px-2.5 font-extrabold text-[11px] uppercase text-center border-b border-r border-emerald-200/80"
+                          >
+                            STANDAR WAKTU SOP &le; 30 MENIT
+                          </th>
+                          <th
+                            rowSpan={2}
+                            className="py-2.5 px-2 font-extrabold text-[11px] uppercase w-12 text-center align-middle rounded-tr-xl"
+                          >
+                            AKSI
+                          </th>
+                        </tr>
+                        <tr className="bg-emerald-50/45 border-b border-emerald-200 text-emerald-900">
+                          <th className="py-2 px-2 font-extrabold text-[10px] uppercase text-center w-20 border-r border-emerald-100/80">
+                            YA
+                          </th>
+                          <th className="py-2 px-2 font-extrabold text-[10px] uppercase text-center w-20 border-r border-emerald-100/80">
+                            TIDAK
                           </th>
                         </tr>
                       </thead>
@@ -11396,7 +11580,7 @@ export default function InputData() {
                         {linenGrid.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={9}
+                              colSpan={11}
                               className="py-12 text-center text-gray-400 text-xs italic font-semibold border-b border-emerald-50 bg-[#fafdfc]"
                             >
                               Belum ada data distribusi linen. Klik &quot;Tambah Permintaan&quot; untuk mulai mencatat.
@@ -11406,49 +11590,63 @@ export default function InputData() {
                           linenGrid.map((row, idx) => {
                             const hasTimes =
                               row.jam_permintaan !== "" && row.jam_diterima !== "";
+                            const diffTitle = hasTimes
+                              ? `Selisih waktu: ${row.selisih_menit} menit`
+                              : "Pilih status";
                             return (
                               <tr
                                 key={`${row.id}-${idx}`}
                                 className="border-b border-gray-100 hover:bg-emerald-50/15 transition-colors"
                               >
-                                <td className="py-3 px-2.5 text-center text-xs font-bold text-gray-500 border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center text-xs font-bold text-gray-500 border-r border-emerald-50">
                                   {idx + 1}
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
+                                <td className="py-2.5 px-2 border-r border-emerald-50">
                                   <input
                                     type="date"
                                     value={row.tanggal}
                                     onChange={(e) =>
                                       handleUpdateLinen(row.id, "tanggal", e.target.value)
                                     }
-                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
-                                  <input
-                                    type="text"
-                                    list="laundry-ranap-list"
-                                    placeholder="Nama Ruangan"
-                                    value={row.nama_ruangan}
-                                    onChange={(e) =>
-                                      handleUpdateLinen(row.id, "nama_ruangan", e.target.value)
+                                <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                  <TableCellSelect
+                                    value={normalizeStandardRoomName(row.nama_ruangan, standardRoomOptions)}
+                                    onChange={(val) =>
+                                      handleUpdateLinen(row.id, "nama_ruangan", val)
                                     }
-                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                    options={standardRoomOptions}
+                                    placeholder="Pilih Ruangan"
+                                    ariaLabel="Nama Ruangan"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
-                                  <input
-                                    type="text"
-                                    list="laundry-linen-list"
-                                    placeholder="Mis. Sprei, Selimut"
-                                    value={row.jenis_linen}
-                                    onChange={(e) =>
-                                      handleUpdateLinen(row.id, "jenis_linen", e.target.value)
+                                <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                  <TableCellSelect
+                                    value={normalizeStandardLinenType(row.jenis_linen)}
+                                    onChange={(val) =>
+                                      handleUpdateLinen(row.id, "jenis_linen", val)
                                     }
-                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                    options={LINEN_TYPE_OPTIONS}
+                                    extraOption={normalizeStandardLinenType(row.jenis_linen) || undefined}
+                                    placeholder="Pilih Jenis Linen"
+                                    ariaLabel="Jenis Linen"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 text-center border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    placeholder="0"
+                                    value={row.jumlah_linen ?? ""}
+                                    onChange={(e) =>
+                                      handleUpdateLinen(row.id, "jumlah_linen", e.target.value)
+                                    }
+                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
+                                  />
+                                </td>
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
                                   <input
                                     type="time"
                                     value={row.jam_permintaan}
@@ -11458,7 +11656,7 @@ export default function InputData() {
                                     className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 text-center border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
                                   <input
                                     type="time"
                                     value={row.jam_dikirim}
@@ -11468,7 +11666,7 @@ export default function InputData() {
                                     className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 text-center border-r border-emerald-50">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
                                   <input
                                     type="time"
                                     value={row.jam_diterima}
@@ -11478,61 +11676,47 @@ export default function InputData() {
                                     className="w-full bg-transparent outline-none text-xs font-bold text-slate-800 text-center"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
-                                  <div className="space-y-1.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleUpdateLinen(row.id, "sesuai_standar", true)
-                                        }
-                                        className={`flex-1 py-1 px-2 rounded-lg text-[10px] font-black border transition-all ${
-                                          row.sesuai_standar === true
-                                            ? "bg-emerald-600 text-white border-emerald-700"
-                                            : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-emerald-50"
-                                        }`}
-                                      >
-                                        Ya (&le; 30m)
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleUpdateLinen(row.id, "sesuai_standar", false)
-                                        }
-                                        className={`flex-1 py-1 px-2 rounded-lg text-[10px] font-black border transition-all ${
-                                          row.sesuai_standar === false
-                                            ? "bg-rose-600 text-white border-rose-700"
-                                            : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-rose-50"
-                                        }`}
-                                      >
-                                        Tidak (&gt; 30m)
-                                      </button>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      {hasTimes && (
-                                        <span
-                                          className={`text-[10px] font-black shrink-0 px-1.5 py-0.5 rounded ${
-                                            row.selisih_menit <= 30
-                                              ? "bg-emerald-100 text-emerald-800"
-                                              : "bg-rose-100 text-rose-800"
-                                          }`}
-                                        >
-                                          {row.selisih_menit}m
-                                        </span>
-                                      )}
-                                      <input
-                                        type="text"
-                                        placeholder="Catatan (opsional)"
-                                        value={row.keterangan}
-                                        onChange={(e) =>
-                                          handleUpdateLinen(row.id, "keterangan", e.target.value)
-                                        }
-                                        className="w-full bg-white/80 border border-slate-200 rounded-md px-2 py-1 text-[11px] font-medium text-slate-700 outline-none focus:border-emerald-400"
-                                      />
-                                    </div>
-                                  </div>
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
+                                  <button
+                                    type="button"
+                                    title={`Ya (<= 30 menit) — ${diffTitle}`}
+                                    onClick={() =>
+                                      handleUpdateLinen(row.id, "sesuai_standar", true)
+                                    }
+                                    className={`w-9 h-7 rounded-lg text-xs font-black transition-all inline-flex items-center justify-center border ${
+                                      row.sesuai_standar === true
+                                        ? "bg-emerald-600 text-white border-emerald-700 shadow-sm"
+                                        : "bg-transparent text-transparent border-transparent hover:border-emerald-200 hover:bg-emerald-50/60 hover:text-emerald-600"
+                                    }`}
+                                  >
+                                    {row.sesuai_standar === true ? (
+                                      <Check className="w-4 h-4 stroke-[3]" />
+                                    ) : (
+                                      "·"
+                                    )}
+                                  </button>
                                 </td>
-                                <td className="py-3 px-2.5 text-center">
+                                <td className="py-2.5 px-2 text-center border-r border-emerald-50">
+                                  <button
+                                    type="button"
+                                    title={`Tidak (> 30 menit) — ${diffTitle}`}
+                                    onClick={() =>
+                                      handleUpdateLinen(row.id, "sesuai_standar", false)
+                                    }
+                                    className={`w-9 h-7 rounded-lg text-xs font-black transition-all inline-flex items-center justify-center border ${
+                                      row.sesuai_standar === false
+                                        ? "bg-rose-600 text-white border-rose-700 shadow-sm"
+                                        : "bg-transparent text-transparent border-transparent hover:border-rose-200 hover:bg-rose-50/60 hover:text-rose-600"
+                                    }`}
+                                  >
+                                    {row.sesuai_standar === false ? (
+                                      <Check className="w-4 h-4 stroke-[3]" />
+                                    ) : (
+                                      "·"
+                                    )}
+                                  </button>
+                                </td>
+                                <td className="py-2.5 px-2 text-center">
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveLinenRow(row.id)}
@@ -11589,17 +11773,6 @@ export default function InputData() {
                       Catat gangguan distribusi air bersih per tanggal/unit (isi Jam Gangguan &amp; Jam Kembali Normal untuk hitung otomatis), atau klik <strong>Nihil Gangguan (24 Jam Penuh)</strong> bila air bersih tersedia 24 jam penuh.
                     </p>
                   </div>
-
-                  <datalist id="ipsrs-unit-list">
-                    <option value="Seluruh Titik Kritis RS" />
-                    <option value="IGD" />
-                    <option value="ICU" />
-                    <option value="IBS / Kamar Operasi" />
-                    <option value="Rawat Inap" />
-                    <option value="Instalasi Gizi / Dapur" />
-                    <option value="Laundry / CSSD" />
-                    <option value="Laboratorium" />
-                  </datalist>
 
                   <div className="p-3 md:p-4 overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[940px]">
@@ -11670,16 +11843,24 @@ export default function InputData() {
                                     className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
                                   />
                                 </td>
-                                <td className="py-3 px-2.5 border-r border-emerald-50">
-                                  <input
-                                    type="text"
-                                    list="ipsrs-unit-list"
-                                    placeholder="Unit / Titik Pantau"
-                                    value={row.unit}
-                                    onChange={(e) =>
-                                      handleUpdateAirBersih(row.id, "unit", e.target.value)
+                                <td className="py-1.5 px-1.5 border-r border-emerald-50">
+                                  <TableCellSelect
+                                    value={
+                                      row.unit === "Seluruh Titik Kritis RS"
+                                        ? row.unit
+                                        : normalizeStandardRoomName(row.unit, standardRoomOptions)
                                     }
-                                    className="w-full bg-transparent outline-none text-xs font-bold text-slate-800"
+                                    onChange={(val) =>
+                                      handleUpdateAirBersih(row.id, "unit", val)
+                                    }
+                                    options={standardRoomOptions}
+                                    extraOption={
+                                      row.unit === "Seluruh Titik Kritis RS"
+                                        ? "Seluruh Titik Kritis RS"
+                                        : undefined
+                                    }
+                                    placeholder="Pilih Ruangan"
+                                    ariaLabel="Unit Air Bersih"
                                   />
                                 </td>
                                 <td className="py-3 px-2.5 text-center border-r border-emerald-50">
@@ -12066,202 +12247,6 @@ export default function InputData() {
                 className="px-6 py-2 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-md shadow-emerald-500/20"
               >
                 Simpan Unit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* DELETE CONFIRMATION MODAL FOR KEPATUHAN IDENTIFIKASI PASIEN */}
-      {deleteIdentifikasiId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-rose-950/45 backdrop-blur-xs p-4 animate-in fade-in duration-300">
-          <div className="bg-white rounded-[28px] border border-rose-100 shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="bg-rose-500 p-5 flex items-center justify-between text-white">
-              <h3 className="font-extrabold text-sm md:text-base tracking-wide flex items-center gap-2">
-                <ShieldAlert size={18} />
-                Konfirmasi Hapus Data
-              </h3>
-              <button
-                onClick={() => setDeleteIdentifikasiId(null)}
-                className="text-white/80 hover:text-white hover:bg-white/10 p-1 rounded-lg transition-all"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="p-6 md:p-8 text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center mx-auto text-rose-500">
-                <Trash2 size={24} />
-              </div>
-              <div className="space-y-1.5">
-                <h4 className="font-extrabold text-slate-800 text-sm md:text-base">
-                  Apakah Anda yakin ingin menghapus form observasi pasien ini?
-                </h4>
-              </div>
-            </div>
-
-            <div className="p-4 md:p-6 bg-slate-50 grid grid-cols-2 gap-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setDeleteIdentifikasiId(null)}
-                className="w-full px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-extrabold text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                Tidak
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmRemoveIdentifikasi}
-                className="w-full px-5 py-2.5 rounded-xl text-xs font-black bg-rose-600 hover:bg-rose-700 text-white transition-colors shadow-md shadow-rose-500/20 cursor-pointer"
-              >
-                Ya
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* POP-UP MODAL PILIH LOKASI IDENTIFIKASI (RUANGAN RSUD AL-MULK) */}
-      {lokasiPickerRowId && (
-        <div
-          data-testid="lokasi-identifikasi-modal"
-          onClick={() => setLokasiPickerRowId(null)}
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/45 backdrop-blur-md p-4 animate-in fade-in duration-200"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white/95 backdrop-blur-xl rounded-[28px] border border-white shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200"
-          >
-            {/* Modal Header */}
-            <div className="bg-emerald-600 px-6 py-4 flex items-center justify-between text-white shrink-0">
-              <div>
-                <h3 className="font-extrabold text-sm md:text-base tracking-wide">
-                  Pilih Lokasi Identifikasi Pasien
-                </h3>
-                <p className="text-[11px] font-medium text-emerald-100 mt-0.5">
-                  Pilih nama ruangan sesuai daftar seluruh ruangan aktif di Menu Input Data RSUD Al-Mulk
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Tutup pop up pilih ruangan"
-                onClick={() => setLokasiPickerRowId(null)}
-                className="text-white/85 hover:text-white hover:bg-white/15 p-1.5 rounded-xl transition-all cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Search Filter Bar */}
-            <div className="px-6 py-3.5 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
-              <div className="relative flex-1">
-                <Search
-                  size={15}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                />
-                <input
-                  type="text"
-                  value={lokasiPickerSearch}
-                  onChange={(e) => setLokasiPickerSearch(e.target.value)}
-                  placeholder="Cari nama ruangan atau kategori..."
-                  className="w-full h-9 pl-9 pr-8 rounded-xl bg-white border border-slate-200/90 text-xs font-semibold text-slate-800 placeholder-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-all"
-                />
-                {lokasiPickerSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setLokasiPickerSearch("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-              <span className="text-[11px] font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-xl shrink-0">
-                {lokasiIdentifikasiUnits.length} Ruangan
-              </span>
-            </div>
-
-            {/* Room Selection Grid */}
-            <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {(() => {
-                const activeRow = identifikasiGrid.find((r) => r.id === lokasiPickerRowId);
-                const currentLokasi = activeRow?.lokasi || "";
-
-                if (lokasiIdentifikasiUnits.length === 0) {
-                  return (
-                    <div className="col-span-full py-10 text-center text-xs font-semibold text-slate-400">
-                      Tidak ada ruangan yang cocok dengan kata kunci &quot;{lokasiPickerSearch}&quot;.
-                    </div>
-                  );
-                }
-
-                return lokasiIdentifikasiUnits.map((u) => {
-                  const visual = getUnitVisualConfig(u.name, u.category);
-                  const isSelected =
-                    currentLokasi.trim().toLowerCase() === u.name.trim().toLowerCase();
-
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      data-testid={`lokasi-room-option-${u.name}`}
-                      onClick={() => {
-                        handleUpdateIdentifikasi(lokasiPickerRowId, "lokasi", u.name);
-                        setLokasiPickerRowId(null);
-                      }}
-                      className={`group flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
-                          : "bg-white hover:bg-emerald-50/40 border-slate-200/90 hover:border-emerald-300 shadow-2xs"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={visual.iconSrc}
-                            alt={visual.iconAlt}
-                            referrerPolicy="no-referrer"
-                            className="w-8 h-8 object-contain transition-transform duration-200 group-hover:scale-110"
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p
-                            className={`text-xs font-extrabold truncate ${
-                              isSelected
-                                ? "text-emerald-950"
-                                : "text-slate-800 group-hover:text-emerald-900"
-                            }`}
-                          >
-                            {u.name}
-                          </p>
-                          <p className="text-[10px] font-semibold text-slate-400 truncate">
-                            {u.category}
-                          </p>
-                        </div>
-                      </div>
-                      {isSelected && (
-                        <CheckCircle2
-                          size={16}
-                          className="text-emerald-600 shrink-0"
-                        />
-                      )}
-                    </button>
-                  );
-                });
-              })()}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
-              <span className="text-[11px] font-semibold text-slate-500">
-                Klik salah satu ruangan di atas untuk memilih lokasi identifikasi
-              </span>
-              <button
-                type="button"
-                onClick={() => setLokasiPickerRowId(null)}
-                className="px-4 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/70 transition-colors cursor-pointer"
-              >
-                Tutup
               </button>
             </div>
           </div>

@@ -210,6 +210,41 @@ export function adaptMasterProfileFromDb(dbItem: any): IndicatorProfile {
   };
 }
 
+const OPTIONAL_ARRAY_DETAIL_KEYS = [
+  "fornas_details",
+  "clinical_pathway_details",
+  "verifikasi_telepon_details",
+  "ya_tidak_details",
+  "racikan_waktu_tunggu_details",
+  "high_alert_details",
+  "kekosongan_obat_details",
+  "sbar_details",
+  "penundaan_operasi_details",
+  "surgical_safety_details",
+  "pembatalan_operasi_details",
+  "penyediaan_darah_details",
+  "imd_bayi_details",
+  "kematian_ibu_bayi_details",
+  "pengkajian_nyeri_details",
+  "emergency_respon_time_details",
+  "sc_emergency_details",
+  "komplikasi_persalinan_details",
+  "hasil_kritis_lab_details",
+  "sampel_lab_pelabelan_details",
+  "kunjungan_keluarga_details",
+  "pengangkutan_limbah_details",
+  "sarana_sanitasi_details",
+  "penyediaan_alat_steril_details",
+  "penyediaan_linen_details",
+  "ketersediaan_air_details",
+] as const;
+
+const OPTIONAL_OBJECT_DETAIL_KEYS = [
+  "rekam_medis_details",
+  "radiologi_details",
+  "prognas_details",
+] as const;
+
 export function mapDbInputsToMutuPayloads(
   rows: any[],
   profiles: IndicatorProfile[],
@@ -249,7 +284,7 @@ export function mapDbInputsToMutuPayloads(
 
     const kategori = normalizeCategory(dbInput.category_id);
 
-    return {
+    const payload: Record<string, any> = {
       id: dbInput.id,
       unit: dbInput.unit_id || "",
       tanggal: dbInput.input_date || "",
@@ -288,7 +323,21 @@ export function mapDbInputsToMutuPayloads(
       ...(notesData.fullFormData
         ? { fullFormData: notesData.fullFormData }
         : {}),
-    } as DataMutuPayload;
+    };
+
+    for (const key of OPTIONAL_ARRAY_DETAIL_KEYS) {
+      if (Array.isArray(notesData[key])) {
+        payload[key] = notesData[key];
+      }
+    }
+
+    for (const key of OPTIONAL_OBJECT_DETAIL_KEYS) {
+      if (notesData[key] && typeof notesData[key] === "object") {
+        payload[key] = notesData[key];
+      }
+    }
+
+    return payload as DataMutuPayload;
   });
 }
 

@@ -134,7 +134,7 @@ export default function GlobalDeleteConfirmModal() {
         if (e.target === e.currentTarget) closeModal();
       }}
     >
-      <div className="bg-white rounded-[24px] border border-rose-100 shadow-[0_24px_60px_rgba(15,23,42,0.28)] w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-[24px] border border-rose-100 shadow-[0_24px_60px_rgba(15,23,42,0.28)] w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150">
         <div className="bg-rose-600 px-5 py-4 flex items-center justify-between text-white">
           <h3
             id="global-delete-confirm-title"
@@ -157,7 +157,7 @@ export default function GlobalDeleteConfirmModal() {
           <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center mx-auto text-rose-600">
             <Trash2 size={22} />
           </div>
-          <p className="font-bold text-slate-800 text-sm leading-relaxed">
+          <p className="font-bold text-slate-800 text-[13px] sm:text-sm leading-relaxed sm:whitespace-nowrap">
             {pending.copy.message}
           </p>
           {pending.copy.detail && (

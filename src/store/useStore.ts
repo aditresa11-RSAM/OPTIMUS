@@ -106,6 +106,11 @@ export interface IdentifikasiData {
   petugas: string;
   lokasi: string;
   moments: Record<string, MomentIdentifikasi>;
+  elemen_1?: boolean | null;
+  elemen_2?: boolean | null;
+  elemen_3?: boolean | null;
+  elemen_4?: boolean | null;
+  elemen_5?: boolean | null;
 }
 
 export interface WaktuTungguData {
@@ -528,6 +533,7 @@ export interface PenyediaanLinenData {
   tanggal: string;
   nama_ruangan: string;
   jenis_linen: string;
+  jumlah_linen?: number | string;
   jam_permintaan: string;
   jam_dikirim: string;
   jam_diterima: string;

@@ -13,7 +13,10 @@ import {
   RmKelengkapan24JamRow,
   RmReviewPulangRow,
   RmReviewRekamMedisRow,
+  useStore,
 } from "@/store/useStore";
+import { normalizeStandardRoomName } from "@/components/input/inputPeriodUtils";
+import TableCellSelect from "@/components/input/TableCellSelect";
 
 type SheetKey =
   | "review_pulang"
@@ -453,6 +456,15 @@ export default function RekamMedisAuditForm({
   const [activeSheet, setActiveSheet] = useState<SheetKey>("review_pulang");
   const [showPasteBox, setShowPasteBox] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const units = useStore((s) => s.units);
+  const standardRoomOptions = useMemo(
+    () =>
+      units
+        .filter((u) => u.status !== "Nonaktif")
+        .map((u) => u.name)
+        .filter(Boolean),
+    [units],
+  );
 
   const metrics = useMemo(() => computeRekamMedisMetrics(bundle), [bundle]);
 
@@ -609,7 +621,7 @@ export default function RekamMedisAuditForm({
           continue;
         }
         const rm = cols[1] || "";
-        const ruangan = cols[2] || "";
+        const ruangan = normalizeStandardRoomName(cols[2] || "", standardRoomOptions);
         const dpjp = cols[3] || "";
         if (!rm && !ruangan) continue;
         const row = createEmptyRmReviewPulangRow();
@@ -645,7 +657,7 @@ export default function RekamMedisAuditForm({
           continue;
         }
         const rm = cols[1] || "";
-        const ruangan = cols[2] || "";
+        const ruangan = normalizeStandardRoomName(cols[2] || "", standardRoomOptions);
         const dpjp = cols[3] || "";
         if (!rm && !ruangan) continue;
         const row = createEmptyRmReviewRmRow();
@@ -975,14 +987,14 @@ export default function RekamMedisAuditForm({
                       className="w-full bg-transparent outline-none text-[11px] font-bold text-slate-900 text-center tabular-nums"
                     />
                   </td>
-                  <td className="py-1.5 px-1.5 border-r border-slate-300">
-                    <input
-                      type="text"
-                      list="rm-ruangan-list"
-                      placeholder="AISYAH"
-                      value={row.ruangan}
-                      onChange={(e) => onUpdate(row.id, "ruangan", e.target.value)}
-                      className="w-full bg-transparent outline-none text-[11px] font-semibold text-slate-800 uppercase"
+                  <td className="py-1 px-1 border-r border-slate-300">
+                    <TableCellSelect
+                      value={normalizeStandardRoomName(row.ruangan, standardRoomOptions)}
+                      onChange={(val) => onUpdate(row.id, "ruangan", val)}
+                      options={standardRoomOptions}
+                      placeholder="Pilih Ruangan"
+                      ariaLabel="Ruangan"
+                      className="text-[11px] font-semibold text-slate-800"
                     />
                   </td>
                   <td className="py-1.5 px-1.5 border-r border-slate-300">
@@ -1157,15 +1169,6 @@ export default function RekamMedisAuditForm({
           );
         })}
       </div>
-
-      <datalist id="rm-ruangan-list">
-        <option value="AISYAH" />
-        <option value="USMAN" />
-        <option value="FATIMAH" />
-        <option value="KHADIJAH" />
-        <option value="ICU" />
-        <option value="IGD" />
-      </datalist>
 
       {/* SHEET 1 */}
       {activeSheet === "review_pulang" &&
